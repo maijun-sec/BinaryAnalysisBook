@@ -16,5 +16,5 @@ pdf/preview/
 pdf/proofread.txt
 pdf/proofread.json
 
-# 临时文件
-tools/_*.json
+# 临时文件（早期构建过程的草稿脚本，保留在本地但不入库）
+tools/_*
