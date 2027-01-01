@@ -10,7 +10,8 @@
 | 形式 | 位置 |
 | --- | --- |
 | PDF（235 页 A4，章节独立起页、代码块不跨页、目录可点击） | [pdf/二进制程序分析与Pwn入门.pdf](pdf/) |
-| 在线静态站点 | [site/index.html](site/index.html) |
+| **在线阅读（GitHub Pages）** | **https://maijun-sec.github.io/BinaryAnalysisBook/** |
+| 本地静态站点 | [site/index.html](site/index.html) |
 | Markdown 源稿 | [book/](book/) |
 | 全书总目录 | [book/SUMMARY.md](book/SUMMARY.md) |
 
