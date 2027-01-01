@@ -20,6 +20,32 @@ ASSETS = os.path.join(ROOT, "tools", "assets")
 BOOK_TITLE = "二进制程序分析与 Pwn 入门"
 BOOK_SUB = "从机器码到漏洞利用的中文入门教程"
 
+# 页脚：许可信息。站点部署在仓库子路径下，页脚内链接一律使用绝对地址。
+FOOTER_BODY = (
+    '<p class="foot-main">本作品采用 '
+    '<a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener noreferrer">'
+    '知识共享 署名-非商业性使用 4.0 国际（CC BY-NC 4.0）</a> 协议发布'
+    '（SPDX 标识：<code>CC-BY-NC-4.0</code>）。</p>'
+    '<p class="foot-sub">转载、改编或再分发本作品（含书稿、站点与 PDF）时，请注明作者与出处并链接到 '
+    '<a href="https://github.com/maijun-sec/BinaryAnalysisBook" target="_blank" rel="noopener noreferrer">源码仓库</a>；'
+    '不得用于商业目的。协议全文见 '
+    '<a href="https://github.com/maijun-sec/BinaryAnalysisBook/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">LICENSE</a>。</p>'
+    '<p class="foot-meta">《二进制程序分析与 Pwn 入门》· '
+    '<a href="https://github.com/maijun-sec/BinaryAnalysisBook" target="_blank" rel="noopener noreferrer">GitHub 仓库</a> · '
+    '<a href="https://raw.githubusercontent.com/maijun-sec/BinaryAnalysisBook/main/pdf/'
+    '%E4%BA%8C%E8%BF%9B%E5%88%B6%E7%A8%8B%E5%BA%8F%E5%88%86%E6%9E%90%E4%B8%8EPwn%E5%85%A5%E9%97%A8.pdf" '
+    'target="_blank" rel="noopener noreferrer">下载 PDF</a> · '
+    '本教程仅用于安全教学与漏洞研究，请勿用于未授权的测试。</p>'
+)
+
+
+def footer_html(variant=""):
+    """生成页脚。variant: "" 章节页（右侧留出目录列空位）、"wide" 首页、"grid" 图示页。"""
+    spacer = '<div class="foot-spacer"></div>' if variant == "" else ""
+    cls = "site-footer" + ((" " + variant) if variant else "")
+    return ('<footer class="%s"><div class="foot-row"><div class="foot-inner">%s</div>%s</div></footer>'
+            % (cls, FOOTER_BODY, spacer))
+
 MD_EXT = [
     "extra", "tables", "fenced_code", "codehilite", "toc", "attr_list",
     "sane_lists", "md_in_html", "def_list", "footnotes",
@@ -176,13 +202,14 @@ __SIDEBAR__
 </aside>
 <div class="main">
 __BODY__
+__FOOTER__
 </div>
 <div id="searchPanel"></div>
 <script>window.__SEARCH_INDEX__ = "search-index.json";</script>
 <script src="assets/app.js"></script>
 </body>
 </html>
-""".replace("__BODY__", body)
+""".replace("__BODY__", body).replace("__FOOTER__", footer_html("grid"))
 
 
 def render_page(title, body, sidebar, toc_items, rel_prefix, pager="", desc=""):
@@ -229,6 +256,7 @@ def render_page(title, body, sidebar, toc_items, rel_prefix, pager="", desc=""):
 {toc}
 </nav>
 </div>
+{footer}
 </div>
 
 <div id="searchPanel"></div>
@@ -239,6 +267,7 @@ def render_page(title, body, sidebar, toc_items, rel_prefix, pager="", desc=""):
 """.format(
         title=html.escape(title), book=html.escape(BOOK_TITLE), desc=desc_html,
         prefix=rel_prefix, sidebar=sidebar, body=body, toc=toc_html, pager=pager,
+        footer=footer_html(),
     )
 
 
@@ -441,6 +470,7 @@ def build_index(parts):
 <div class="main">
 %(hero)s
 %(toc)s
+%(footer)s
 </div>
 
 <div id="searchPanel"></div>
@@ -449,7 +479,8 @@ def build_index(parts):
 </body>
 </html>
 """ % {"book": html.escape(BOOK_TITLE), "sub": html.escape(BOOK_SUB),
-       "sidebar": sidebar, "hero": "\n".join(hero), "toc": "\n".join(toc)}
+       "sidebar": sidebar, "hero": "\n".join(hero), "toc": "\n".join(toc),
+       "footer": footer_html("wide")}
 
 
 if __name__ == "__main__":

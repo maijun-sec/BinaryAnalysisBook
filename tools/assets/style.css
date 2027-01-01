@@ -219,7 +219,27 @@ img { max-width: 100%; }
 .toc-right a.active { color: var(--accent); border-left-color: var(--accent); font-weight: 600; }
 .toc-right a.lv3 { padding-left: 20px; font-size: 12.5px; color: var(--text-faint); }
 
-.footer-note { max-width: 800px; margin: 0 auto; padding: 0 32px 60px; color: var(--text-faint); font-size: 13px; }
+/* 页脚（许可信息，站点每页最下方） */
+.site-footer {
+  border-top: 1px solid var(--border);
+  background: var(--bg-soft);
+}
+.site-footer .foot-row { display: flex; gap: 36px; }
+.site-footer .foot-inner {
+  flex: 1 1 auto; min-width: 0; max-width: 840px; margin: 0 auto;
+  padding: 26px 32px 56px; color: var(--text-faint); font-size: 13px; line-height: 1.8;
+}
+.site-footer.wide .foot-inner { max-width: 900px; }
+.site-footer.grid .foot-inner { max-width: 1180px; }
+.site-footer .foot-spacer { flex: 0 0 250px; }
+.site-footer p { margin: 5px 0; }
+.site-footer a { color: var(--accent); }
+.site-footer .foot-main { color: var(--text-soft); }
+.site-footer .foot-main a { font-weight: 600; }
+.site-footer code {
+  font-family: var(--mono); font-size: 12px; background: var(--bg);
+  border: 1px solid var(--border); border-radius: 5px; padding: 1px 5px; color: var(--text-soft);
+}
 
 /* 首页 */
 .hero { max-width: 900px; margin: 0 auto; padding: 56px 32px 20px; }
@@ -240,7 +260,7 @@ img { max-width: 100%; }
 
 /* 移动端 */
 .menu-btn { display: none; }
-@media (max-width: 1180px) { .toc-right { display: none; } .content { max-width: 840px; } }
+@media (max-width: 1180px) { .toc-right { display: none; } .content { max-width: 840px; } .site-footer .foot-spacer { display: none; } }
 @media (max-width: 860px) {
   .sidebar { transform: translateX(-100%); transition: .22s; }
   body.nav-open .sidebar { transform: none; box-shadow: var(--shadow); }
@@ -248,6 +268,8 @@ img { max-width: 100%; }
   .menu-btn { display: inline-block; }
   .searchbox { width: 150px; }
   .content { padding: 24px 18px 80px; }
+  .site-footer .foot-inner { padding: 22px 18px 46px; }
+  .site-footer .foot-row { gap: 0; }
   .hero { padding: 34px 18px 10px; }
   .hero h1 { font-size: 30px; }
   .pager { flex-direction: column; }
