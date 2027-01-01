@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 5 章 栈与栈帧 | 二进制程序分析与 Pwn 入门</title>
+<meta name="description" content="第 5 章 栈与栈帧 本章目标 读完本章，你能解释一次函数调用在栈上到底发生了什么，并读懂反汇编里的栈帧偏移。 说出栈的增长方向、 push / pop 对 rsp 的影响 复述序言（prologue）与尾声（epilogue）的每一步 列出 System V AMD64 调用约定里的参数、返回值与被调用者保存寄存器 ">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="btn menu-btn" id="menuBtn" title="目录">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">BP</span><span>二进制程序分析与 Pwn 入门</span></a>
+  <span class="spacer"></span>
+  <div class="searchbox">
+    <input id="searchInput" type="search" placeholder="搜索全书内容…" autocomplete="off">
+    <kbd>Ctrl K</kbd>
+  </div>
+  <a class="btn" href="../figures.html">图示</a>
+  <button class="btn" id="themeBtn" title="切换主题">☾</button>
+</header>
+
+<aside class="sidebar">
+<div class="side-part">开始之前</div>
+<a class="side-link" href="../part0-start/ch00-如何使用这本书.html"><span class="num">00</span>第 0 章 如何使用这本书</a>
+<div class="side-part">第一部分 二进制分析基础</div>
+<a class="side-link" href="ch01-认识二进制程序.html"><span class="num">01</span>第 1 章 认识二进制程序</a>
+<a class="side-link" href="ch02-ELF文件格式.html"><span class="num">02</span>第 2 章 ELF 文件格式</a>
+<a class="side-link" href="ch03-二进制如何被加载.html"><span class="num">03</span>第 3 章 二进制是如何被加载的</a>
+<a class="side-link" href="ch04-x86-64汇编入门.html"><span class="num">04</span>第 4 章 x86-64 汇编入门</a>
+<a class="side-link active" href="ch05-栈与栈帧.html"><span class="num">05</span>第 5 章 栈与栈帧</a>
+<a class="side-link" href="ch06-安全编译选项.html"><span class="num">06</span>第 6 章 安全编译选项</a>
+<a class="side-link" href="ch07-第一次动手分析.html"><span class="num">07</span>第 7 章 第一次动手分析</a>
+<div class="side-part">第二部分 二进制漏洞介绍</div>
+<a class="side-link" href="../part2-vulns/ch08-内存布局与内存安全.html"><span class="num">08</span>第 8 章 内存布局与内存安全</a>
+<a class="side-link" href="../part2-vulns/ch09-栈溢出.html"><span class="num">09</span>第 9 章 栈缓冲区溢出</a>
+<a class="side-link" href="../part2-vulns/ch10-堆漏洞.html"><span class="num">10</span>第 10 章 堆漏洞</a>
+<a class="side-link" href="../part2-vulns/ch11-整数溢出与回绕.html"><span class="num">11</span>第 11 章 整数溢出与回绕</a>
+<a class="side-link" href="../part2-vulns/ch12-指针与生命周期问题.html"><span class="num">12</span>第 12 章 指针与对象生命周期</a>
+<a class="side-link" href="../part2-vulns/ch13-越界访问与off-by-one.html"><span class="num">13</span>第 13 章 越界访问与 off-by-one</a>
+<a class="side-link" href="../part2-vulns/ch14-格式化字符串漏洞.html"><span class="num">14</span>第 14 章 格式化字符串漏洞</a>
+<a class="side-link" href="../part2-vulns/ch15-信息泄露.html"><span class="num">15</span>第 15 章 信息泄露</a>
+<a class="side-link" href="../part2-vulns/ch16-其他逻辑类漏洞.html"><span class="num">16</span>第 16 章 其他逻辑类漏洞</a>
+<div class="side-part">第三部分 漏洞利用</div>
+<a class="side-link" href="../part3-exploit/ch17-漏洞利用原理.html"><span class="num">17</span>第 17 章 漏洞利用的原理</a>
+<a class="side-link" href="../part3-exploit/ch18-ROP基础.html"><span class="num">18</span>第 18 章 ROP 基础</a>
+<a class="side-link" href="../part3-exploit/ch19-ret2libc与libc泄露.html"><span class="num">19</span>第 19 章 ret2libc 与 libc 泄露</a>
+<a class="side-link" href="../part3-exploit/ch20-GOT-PLT与ret2plt.html"><span class="num">20</span>第 20 章 GOT/PLT 与 ret2plt</a>
+<a class="side-link" href="../part3-exploit/ch21-格式化字符串漏洞利用.html"><span class="num">21</span>第 21 章 格式化字符串漏洞的利用</a>
+<a class="side-link" href="../part3-exploit/ch22-堆利用入门.html"><span class="num">22</span>第 22 章 堆利用入门</a>
+<a class="side-link" href="../part3-exploit/ch23-绕过保护.html"><span class="num">23</span>第 23 章 绕过保护机制</a>
+<a class="side-link" href="../part3-exploit/ch24-SROP与高级技巧.html"><span class="num">24</span>第 24 章 SROP 与进阶技巧</a>
+<a class="side-link" href="../part3-exploit/ch25-one_gadget与实战.html"><span class="num">25</span>第 25 章 one_gadget 与完整实战</a>
+<div class="side-part">第四部分 pwn 工具的使用</div>
+<a class="side-link" href="../part4-tools/ch26-静态分析工具.html"><span class="num">26</span>第 26 章 静态分析工具</a>
+<a class="side-link" href="../part4-tools/ch27-动态分析工具.html"><span class="num">27</span>第 27 章 动态分析工具</a>
+<a class="side-link" href="../part4-tools/ch28-Sanitizer与内存检测.html"><span class="num">28</span>第 28 章 Sanitizer 与内存检测</a>
+<a class="side-link" href="../part4-tools/ch29-模糊测试与自动发现.html"><span class="num">29</span>第 29 章 模糊测试与自动发现</a>
+<a class="side-link" href="../part4-tools/ch30-Pwntools使用.html"><span class="num">30</span>第 30 章 pwntools 使用</a>
+<a class="side-link" href="../part4-tools/ch31-环境搭建与工作流.html"><span class="num">31</span>第 31 章 环境搭建与工作流</a>
+<div class="side-part">第五部分 从入门到进阶</div>
+<a class="side-link" href="../part5-roadmap/ch32-学习路线图.html"><span class="num">32</span>第 32 章 学习路线图</a>
+<a class="side-link" href="../part5-roadmap/ch33-CTF解题工作流.html"><span class="num">33</span>第 33 章 CTF 解题工作流</a>
+<a class="side-link" href="../part5-roadmap/ch34-常用速查表.html"><span class="num">34</span>第 34 章 常用速查表</a>
+<a class="side-link" href="../part5-roadmap/ch35-进阶方向与资源.html"><span class="num">35</span>第 35 章 进阶方向与学习资源</a>
+</aside>
+
+<div class="main">
+<div class="page">
+<main class="content">
+<h1 id="5">第 5 章 栈与栈帧</h1>
+<blockquote>
+<p><strong>本章目标</strong></p>
+<p>读完本章，你能解释一次函数调用在栈上到底发生了什么，并读懂反汇编里的栈帧偏移。</p>
+<ul>
+<li>说出栈的增长方向、<code>push</code>/<code>pop</code> 对 rsp 的影响</li>
+<li>复述序言（prologue）与尾声（epilogue）的每一步</li>
+<li>列出 System V AMD64 调用约定里的参数、返回值与被调用者保存寄存器</li>
+<li>根据 <code>rbp</code> 偏移推出某个局部变量的地址</li>
+<li>解释为什么 <code>-O0</code> 有帧指针而 <code>-O2</code> 常常没有</li>
+</ul>
+</blockquote>
+<h2 id="51">5.1 栈：内存里的一个方向</h2>
+<p>栈（stack）就是一段普通内存，只是它按"后进先出"的方式使用。在 Linux x86-64 上，栈位于进程虚拟地址空间的<strong>高地址端</strong>，<code>rsp</code> 指向栈顶（当前最低的有效地址），每次压栈 rsp 减小 8 字节，每次弹栈 rsp 增加 8 字节。</p>
+<div class="codehilite"><pre><span></span><code><span class="nf">push</span><span class="w"> </span><span class="no">rbp</span><span class="w">        </span><span class="c1">; rsp -= 8; mov [rsp], rbp</span>
+<span class="nf">pop</span><span class="w">  </span><span class="no">rbp</span><span class="w">        </span><span class="c1">; mov rbp, [rsp]; rsp += 8</span>
+</code></pre></div>
+
+<p>栈的增长方向和代码段无关，是 CPU 架构规定的。在 ARM、AArch64 上栈同样向低地址增长，但在某些体系结构（如某些 RISC-V 约定、8051）上方向不同。</p>
+<p>栈空间的大小默认是 8 MB，可用 <code>ulimit -s</code> 查看：</p>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span><span class="nb">ulimit</span><span class="w"> </span>-s
+<span class="m">8192</span>
+</code></pre></div>
+
+<p>超出这个上限，内核会向进程发送 <code>SIGSEGV</code>。这既是崩溃的常见原因，也是一种可被利用的资源耗尽手段（无限递归）。</p>
+<h2 id="52">5.2 一次函数调用在栈上发生了什么</h2>
+<p>调用者与被调用者通过栈和寄存器交换信息。以 <code>f(a, b, c)</code> 为例，一次完整的调用序列是：</p>
+<ol>
+<li><strong>调用者</strong>把参数放进 rdi、rsi、rdx。第 7 个及以后的整数参数才从栈上传递。</li>
+<li><strong>调用者</strong>保证调用点上 <code>rsp</code> 是 16 字节对齐的。<code>call</code> 指令本身会压入 8 字节的返回地址，因此被调用函数入口处 <code>rsp</code> 模 16 等于 8。</li>
+<li><strong><code>call</code> 指令</strong>把返回地址（<code>call</code> 的下一条指令的地址）压栈，然后跳转到目标函数。</li>
+<li><strong>被调用者</strong>执行序言，建立自己的栈帧。</li>
+<li><strong>被调用者</strong>执行尾声：<code>leave</code> 恢复 rsp 和 rbp，<code>ret</code> 把返回地址弹进 rip。</li>
+<li><strong>控制权</strong>回到调用者 <code>call</code> 的下一条指令，栈已经恢复到调用前的状态。</li>
+</ol>
+<blockquote class="callout-tip">
+<p><strong>要点</strong></p>
+<ul>
+<li><strong>参数主要走寄存器，不走栈</strong>。很多人以为"调用函数就是把参数压栈"，那是老式 cdecl 约定的做法；System V AMD64 下前 6 个整数参数走寄存器。</li>
+<li>返回地址在栈上，这是栈溢出能够劫持控制流的物理基础：覆盖它，<code>ret</code> 就会跳到攻击者指定的地方。</li>
+</ul>
+</blockquote>
+<h2 id="53">5.3 序言与尾声</h2>
+<p>序言（prologue）负责建立栈帧，尾声（epilogue）负责拆除它。</p>
+<div class="codehilite"><pre><span></span><code><span class="nf">push</span><span class="w"> </span><span class="no">rbp</span><span class="w">            </span><span class="c1">; 1. 把调用者的 rbp 压栈保存起来</span>
+<span class="nf">mov</span><span class="w">  </span><span class="no">rbp</span><span class="p">,</span><span class="w"> </span><span class="no">rsp</span><span class="w">       </span><span class="c1">; 2. 让 rbp 指向当前栈帧的"底"</span>
+<span class="nf">sub</span><span class="w">  </span><span class="no">rsp</span><span class="p">,</span><span class="w"> </span><span class="mi">0x30</span><span class="w">      </span><span class="c1">; 3. 向下扩展栈，预留局部变量空间</span>
+<span class="na">...</span><span class="w">                 </span><span class="c1">; 4. 函数体</span>
+<span class="nf">leave</span><span class="w">               </span><span class="c1">; 5. 等价于 mov rsp, rbp; pop rbp</span>
+<span class="nf">ret</span><span class="w">                 </span><span class="c1">; 6. 弹出返回地址，跳回调用者</span>
+</code></pre></div>
+
+<p>为什么需要第 2 步？因为 <code>rsp</code> 在函数执行期间会随着 <code>push</code>/<code>pop</code> 不断变化。如果直接用 rsp 定位局部变量，同一个变量的偏移在不同位置就不同，非常难分析。固定住 rbp 之后，<strong>每个局部变量相对于 rbp 的偏移在整个函数里是常量</strong>。</p>
+<p>栈帧的内存布局如下，地址从上到下递减：</p>
+<table>
+<thead>
+<tr>
+<th>位置</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>rbp + 0x08</td>
+<td>返回地址（被 ret 弹出）</td>
+</tr>
+<tr>
+<td>rbp + 0x00</td>
+<td>保存的调用者 rbp</td>
+</tr>
+<tr>
+<td>rbp - 0x08</td>
+<td>第 1 个局部变量</td>
+</tr>
+<tr>
+<td>rbp - 0x10</td>
+<td>第 2 个局部变量</td>
+</tr>
+<tr>
+<td>rbp - 0x18</td>
+<td>第 3 个局部变量</td>
+</tr>
+</tbody>
+</table>
+<p><img alt="栈帧布局与偏移速查" src="../images/06-stack-frame-layout.svg" /></p>
+<p><strong>图 5-1 一个典型栈帧的内存布局，重点看返回地址的位置和 rbp 负偏移处的局部变量区</strong></p>
+<h2 id="54-system-v-amd64">5.4 System V AMD64 调用约定</h2>
+<p>System V AMD64 ABI 是 Linux 上 x86-64 的调用约定，它是理解反汇编参数传递的规则来源。</p>
+<table>
+<thead>
+<tr>
+<th>角色</th>
+<th>使用方式</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>整数/指针参数 1-6</td>
+<td>rdi、rsi、rdx、rcx、r8、r9</td>
+</tr>
+<tr>
+<td>整数/指针参数 7 及以后</td>
+<td>从栈上传递</td>
+</tr>
+<tr>
+<td>浮点参数 1-8</td>
+<td>xmm0 ~ xmm7</td>
+</tr>
+<tr>
+<td>整数返回值</td>
+<td>rax（128 位返回值用 rdx:rax）</td>
+</tr>
+<tr>
+<td>调用者保存</td>
+<td>rax、rcx、rdx、rsi、rdi、r8 ~ r11、rsp</td>
+</tr>
+<tr>
+<td>被调用者保存</td>
+<td>rbx、rbp、r12 ~ r15</td>
+</tr>
+<tr>
+<td>返回地址</td>
+<td>压栈</td>
+</tr>
+<tr>
+<td>对齐要求</td>
+<td>调用点 rsp 16 字节对齐</td>
+</tr>
+</tbody>
+</table>
+<p>两条核心规则：</p>
+<ul>
+<li><strong>调用者保存</strong>：被调用函数可以随意修改这些寄存器。调用者若需要保留原值，必须自己备份。</li>
+<li><strong>被调用者保存</strong>：被调用函数如果要使用这些寄存器，必须自己 push/pop 保存和恢复。典型的例子是 <code>add</code> 函数用到的 <code>rbx</code>。</li>
+</ul>
+<p>还有一条容易忽略的细节：浮点参数和整数参数各有一套寄存器序列。调用一个混用整型和浮点参数的函数时（比如 <code>printf("%f", x.0)</code>），整数走 rdi 链、浮点走 xmm 链，编译器会在调用前用 <code>mov eax, 0</code> 之类的方式告诉 callee"浮点寄存器用到了几个"。</p>
+<h2 id="55-rbp">5.5 局部变量如何相对 rbp 布局</h2>
+<p>在 <code>-O0</code> 下，GCC 按声明顺序从 rbp 往下分配局部变量。一个 int 占 4 字节，通常对齐到 4 或 8。</p>
+<p>假设有如下源码：</p>
+<div class="codehilite"><pre><span></span><code><span class="cm">/* 片段 */</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">f</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w">      </span><span class="c1">// rbp-0x4</span>
+<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span><span class="w">      </span><span class="c1">// rbp-0x8</span>
+<span class="w">    </span><span class="kt">char</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sc">'x'</span><span class="p">;</span><span class="w">   </span><span class="c1">// rbp-0xc</span>
+<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">buf</span><span class="p">[</span><span class="mi">16</span><span class="p">];</span><span class="w">    </span><span class="c1">// rbp-0x50 起</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>对应的偏移表：</p>
+<table>
+<thead>
+<tr>
+<th>表达式</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>[rbp+0x08]</code></td>
+<td>返回地址</td>
+</tr>
+<tr>
+<td><code>[rbp+0x00]</code></td>
+<td>保存的 rbp</td>
+</tr>
+<tr>
+<td><code>[rbp-0x04]</code></td>
+<td>a</td>
+</tr>
+<tr>
+<td><code>[rbp-0x08]</code></td>
+<td>b</td>
+</tr>
+<tr>
+<td><code>[rbp-0x0c]</code></td>
+<td>c</td>
+</tr>
+<tr>
+<td><code>[rbp-0x50]</code></td>
+<td>buf 的起始地址</td>
+</tr>
+</tbody>
+</table>
+<p>需要记住的是换算关系：<strong>变量相对 rbp 的偏移</strong>和<strong>变量相对另一个变量的偏移</strong>，只要做一次减法：</p>
+<div class="codehilite"><pre><span></span><code>buf 起始地址 = rbp - 0x50
+返回地址    = rbp + 0x08
+两者相差    = 0x08 - (-0x50) = 0x58
+</code></pre></div>
+
+<p>这个差值就是栈溢出时"需要写多少字节才能覆盖返回地址"，也是第 7 章要算的东西。</p>
+<h2 id="56-o0-o2">5.6 为什么 -O0 有帧指针，-O2 可能没有</h2>
+<p>帧指针（frame pointer，rbp）的作用是给函数内所有访问提供统一的基准。优化后的代码不需要它：</p>
+<ul>
+<li>编译器已经把每个变量的位置算成常量偏移，直接用 <code>rsp + 常量</code> 寻址即可，少一个寄存器。</li>
+<li>rbp 被释放出来当通用寄存器用，指令更短。</li>
+</ul>
+<p>三个相关选项：</p>
+<table>
+<thead>
+<tr>
+<th>选项</th>
+<th>效果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>-fomit-frame-pointer</code></td>
+<td>明确要求省略帧指针</td>
+</tr>
+<tr>
+<td><code>-fno-omit-frame-pointer</code></td>
+<td>明确要求保留帧指针</td>
+</tr>
+<tr>
+<td><code>-O0</code> / <code>-O1</code></td>
+<td>默认保留；<code>-O2</code>/<code>-O3</code> 下 GCC 常自动省略</td>
+</tr>
+</tbody>
+</table>
+<p>在 x86-64 上 GCC 对很多函数默认仍保留 rbp，但<strong>不能依赖这一点</strong>。判断方法很简单：看函数开头是不是 <code>push rbp; mov rbp, rsp</code>。没有的话，rbp 就是普通寄存器，局部变量的偏移必须逐条从反汇编里读。</p>
+<blockquote class="callout-note">
+<p><strong>注意</strong></p>
+<ul>
+<li>省略帧指针会让<strong>栈回溯（backtrace）</strong>变难，因为 <code>leave</code> 不再能恢复出上一帧的 rbp。这也是很多调试器在优化过的程序里看不到完整调用栈的原因。</li>
+<li>写利用代码时，偏移必须来自对你手上那个二进制的实际分析，不能照抄别人的数字。编译器版本、选项、源码任意一项不同，偏移都可能变。</li>
+</ul>
+</blockquote>
+<h2 id="57">5.7 递归与栈空间</h2>
+<p>递归的本质就是反复调用自己，每次调用都压入一个新的栈帧。内存占用大致是：</p>
+<div class="codehilite"><pre><span></span><code>总栈用量 ≈ 递归深度 × 每帧大小
+</code></pre></div>
+
+<p>每帧大小在 <code>-O0</code> 下通常几十到几百字节（取决于局部变量和被调用者保存寄存器的数量）。深度上万就会耗尽 8 MB 的默认栈。</p>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span><span class="nb">ulimit</span><span class="w"> </span>-s
+<span class="m">8192</span>
+$<span class="w"> </span><span class="nb">ulimit</span><span class="w"> </span>-s<span class="w"> </span>unlimited<span class="w">     </span><span class="c1"># 临时放开限制</span>
+</code></pre></div>
+
+<blockquote class="callout-tip">
+<p><strong>要点</strong></p>
+<ul>
+<li>无界递归是一个真实的安全问题：攻击者可能通过参数控制递归深度，让服务进程崩溃。</li>
+<li>有时候栈溢出的表现不是 <code>SIGSEGV</code> 而是 <code>SIGBUS</code> 或"栈溢出检测"的主动 abort，这取决于内核与运行库的具体行为。</li>
+</ul>
+</blockquote>
+<h2 id="58">5.8 完整例子：源码与反汇编对照</h2>
+<p>先看源码：</p>
+<div class="codehilite"><pre><span></span><code><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdio.h&gt;</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">add</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">b</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">b</span><span class="p">;</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">c</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">10</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">20</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">add</span><span class="p">(</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="p">);</span>
+<span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"sum = %d</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>编译并反汇编（用 <code>-no-pie</code> 让地址固定，便于逐行对照）：</p>
+<div class="codehilite"><pre><span></span><code>gcc<span class="w"> </span>-O0<span class="w"> </span>-no-pie<span class="w"> </span>-fno-omit-frame-pointer<span class="w"> </span>add.c<span class="w"> </span>-o<span class="w"> </span>add
+objdump<span class="w"> </span>-d<span class="w"> </span>-M<span class="w"> </span>intel<span class="w"> </span>add
+</code></pre></div>
+
+<p>输出如下（地址与偏移随编译环境不同而略有差异）：</p>
+<div class="codehilite"><pre><span></span><code>0000000000001129 &lt;add&gt;:
+ 1129:  push   rbp
+ 112a:  mov    rbp,rsp
+ 112d:  sub    rsp,0x10
+ 1131:  mov    DWORD PTR [rbp-0x4],edi     ; a = 第 1 个参数 rdi 的低 32 位
+ 1135:  mov    DWORD PTR [rbp-0x8],esi     ; b = 第 2 个参数 rsi 的低 32 位
+ 1139:  mov    eax,DWORD PTR [rbp-0x4]     ; eax = a
+ 113d:  add    eax,DWORD PTR [rbp-0x8]     ; eax = a + b
+ 1140:  mov    DWORD PTR [rbp-0xc],eax     ; c = eax
+ 1144:  mov    eax,DWORD PTR [rbp-0xc]     ; 返回值放 eax
+ 1148:  leave
+ 1149:  ret
+
+000000000000114a &lt;main&gt;:
+ 114a:  push   rbp
+ 114b:  mov    rbp,rsp
+ 114e:  sub    rsp,0x10
+ 1152:  mov    DWORD PTR [rbp-0x4],0xa     ; x = 10
+ 1159:  mov    DWORD PTR [rbp-0x8],0x14    ; y = 20
+ 115d:  mov    edi,DWORD PTR [rbp-0x4]     ; 第 1 个实参 x 放进 rdi
+ 1161:  mov    esi,DWORD PTR [rbp-0x8]     ; 第 2 个实参 y 放进 rsi
+ 1164:  call   1129 &lt;add&gt;                 ; 调用 add，返回值在 eax
+ 1169:  mov    DWORD PTR [rbp-0xc],eax     ; z = 返回值
+ 116d:  lea    rdi,[rip+0xea0]            # 2014 &lt;.rodata&gt;，格式串
+ 1174:  mov    esi,DWORD PTR [rbp-0xc]     ; 第 2 个实参 z 放进 rsi
+ 1178:  mov    eax,0x0                    ; 可变参数调用约定：al = 0 表示没用 xmm
+ 117d:  call   117e &lt;printf@plt&gt;
+ 1182:  mov    eax,0x0                    ; return 0
+ 1187:  leave
+ 1188:  ret
+</code></pre></div>
+
+<p>逐条对照：</p>
+<table>
+<thead>
+<tr>
+<th>反汇编</th>
+<th>对应源码</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>push rbp; mov rbp,rsp</code></td>
+<td>无（编译器插入）</td>
+<td>序言，建立帧指针</td>
+</tr>
+<tr>
+<td><code>sub rsp,0x10</code></td>
+<td>无（编译器插入）</td>
+<td>预留 16 字节局部空间（3 个 int + 对齐）</td>
+</tr>
+<tr>
+<td><code>mov [rbp-0x4],edi</code></td>
+<td><code>int a = ...</code> 形参</td>
+<td>形参先落到栈上</td>
+</tr>
+<tr>
+<td><code>mov eax,[rbp-0x4]; add eax,[rbp-0x8]</code></td>
+<td><code>int c = a + b;</code></td>
+<td>实际运算</td>
+</tr>
+<tr>
+<td><code>mov [rbp-0xc],eax</code></td>
+<td><code>int c = a + b;</code></td>
+<td>赋值给局部变量 c</td>
+</tr>
+<tr>
+<td><code>mov eax,[rbp-0xc]</code></td>
+<td><code>return c;</code></td>
+<td>返回值走 rax</td>
+</tr>
+<tr>
+<td><code>mov edi,[rbp-0x4]; mov esi,[rbp-0x8]</code></td>
+<td><code>add(x, y)</code></td>
+<td>实参从栈上取回放进 rdi/rsi</td>
+</tr>
+<tr>
+<td><code>call 1129 &lt;add&gt;</code></td>
+<td><code>add(x, y)</code></td>
+<td>调用，返回值在 eax</td>
+</tr>
+<tr>
+<td><code>mov [rbp-0xc],eax</code></td>
+<td><code>int z = ...</code></td>
+<td>保存返回值</td>
+</tr>
+<tr>
+<td><code>lea rdi,[rip+0xea0]</code></td>
+<td><code>printf("sum = %d\n", z)</code></td>
+<td>格式串地址放进第 1 参数</td>
+</tr>
+<tr>
+<td><code>mov esi,[rbp-0xc]</code></td>
+<td>同上</td>
+<td>z 放进第 2 参数</td>
+</tr>
+<tr>
+<td><code>mov eax,0x0</code></td>
+<td>同上</td>
+<td>可变参数调用约定</td>
+</tr>
+<tr>
+<td><code>call printf@plt</code></td>
+<td>同上</td>
+<td>实际调用</td>
+</tr>
+<tr>
+<td><code>leave; ret</code></td>
+<td><code>return 0;</code></td>
+<td>尾声</td>
+</tr>
+</tbody>
+</table>
+<p>两个值得注意的现象：</p>
+<ul>
+<li><strong>形参被复制到了栈上</strong>。这是 <code>-O0</code> 的典型风格：先把参数存进栈上的槽位，之后每次使用都从栈上读。到了 <code>-O2</code>，编译器通常直接用寄存器（甚至直接内联掉整个函数），形参根本不会出现在栈上。</li>
+<li><strong>不同 gcc 版本上参数装载顺序可能不同</strong>（比如 <code>lea rdi</code> 与 <code>mov esi</code> 谁先谁后），语义完全一致。</li>
+</ul>
+<h2 id="_1">本章小结</h2>
+<ul>
+<li>栈在高地址端、向下增长，<code>push</code> 让 rsp 减 8，<code>pop</code> 让 rsp 加 8。</li>
+<li>一次调用中，参数走 rdi/rsi/rdx/rcx/r8/r9，<code>call</code> 压入返回地址，<code>leave</code>+<code>ret</code> 返回。</li>
+<li>序言是 <code>push rbp; mov rbp,rsp; sub rsp,N</code>，尾声是 <code>leave; ret</code>；<code>leave</code> 等价于 <code>mov rsp,rbp; pop rbp</code>。</li>
+<li>System V AMD64 中 rax 放返回值，rbx/rbp/r12~r15 是被调用者保存，rax/rcx/rdx/rsi/rdi/r8~r11 是调用者保存。</li>
+<li>局部变量位于 rbp 的负偏移，<code>[rbp+0x08]</code> 是返回地址，两个变量的相对偏移用一次减法即可算出。</li>
+<li><code>-O0</code> 保留帧指针便于逐行对照，<code>-O2</code> 常省略它，此时 rbp 只是普通寄存器，偏移必须从反汇编逐条读。</li>
+<li>递归每层压一个栈帧，深度过大直接触发 <code>SIGSEGV</code>。</li>
+</ul>
+<h2 id="_2">动手实践</h2>
+<ol>
+<li>编译并观察帧指针是否存在：</li>
+</ol>
+<p><code>bash
+   cat &gt; frame.c &lt;&lt;'EOF'
+   #include &lt;stdio.h&gt;
+   int f(int n) { char buf[32]; buf[0] = (char)n; return buf[0]; }
+   int main(void) { printf("%d\n", f(7)); return 0; }
+   EOF
+   gcc -O0 -no-pie frame.c -o frame_O0
+   gcc -O2 -no-pie frame.c -o frame_O2
+   objdump -d -M intel frame_O0 | sed -n '/&lt;f&gt;:/,/ret/p'
+   objdump -d -M intel frame_O2 | sed -n '/&lt;f&gt;:/,/ret/p'</code></p>
+<ol start="2">
+<li>明确要求保留/省略帧指针：</li>
+</ol>
+<p><code>bash
+   gcc -O2 -fomit-frame-pointer -no-pie frame.c -o frame_nofp
+   gcc -O2 -fno-omit-frame-pointer -no-pie frame.c -o frame_fp
+   objdump -d -M intel frame_nofp | grep -c "mov    rbp,rsp"
+   objdump -d -M intel frame_fp   | grep -c "mov    rbp,rsp"</code></p>
+<ol start="3">
+<li>在 gdb 里确认偏移：</li>
+</ol>
+<p><code>gdb
+   gdb -q frame_O0
+   (gdb) set disassembly-flavor intel
+   (gdb) disas f
+   (gdb) break f
+   (gdb) run
+   (gdb) info registers rbp rsp
+   (gdb) x/8gx $rbp-0x20
+   (gdb) x/1gx $rbp+0x8</code></p>
+<ol start="4">
+<li>算一算需要写多少字节才能覆盖返回地址：</li>
+</ol>
+<p><code>bash
+   # buf 在 rbp-0x20，返回地址在 rbp+0x08
+   python3 -c "print(hex(0x08 + 0x20))"</code></p>
+<ol start="5">
+<li>观察递归的栈消耗：</li>
+</ol>
+<p><code>bash
+   cat &gt; rec.c &lt;&lt;'EOF'
+   int depth(int n) { char pad[256]; pad[0] = (char)n; return n ? depth(n - 1) + pad[0] : 0; }
+   int main(void) { return depth(100000); }
+   EOF
+   gcc -O0 rec.c -o rec
+   ./rec; echo "exit=$?"
+   ulimit -s</code></p>
+<div class="pager"><a class="prev" href="ch04-x86-64汇编入门.html"><small>上一章</small><b>第 4 章 x86-64 汇编入门</b></a><a class="next" href="ch06-安全编译选项.html"><small>下一章</small><b>第 6 章 安全编译选项</b></a></div>
+</main>
+<nav class="toc-right">
+<div class="t-h">本页目录</div>
+<a class="lv2" href="#51">5.1 栈：内存里的一个方向</a>
+<a class="lv2" href="#52">5.2 一次函数调用在栈上发生了什么</a>
+<a class="lv2" href="#53">5.3 序言与尾声</a>
+<a class="lv2" href="#54-system-v-amd64">5.4 System V AMD64 调用约定</a>
+<a class="lv2" href="#55-rbp">5.5 局部变量如何相对 rbp 布局</a>
+<a class="lv2" href="#56-o0-o2">5.6 为什么 -O0 有帧指针，-O2 可能没有</a>
+<a class="lv2" href="#57">5.7 递归与栈空间</a>
+<a class="lv2" href="#58">5.8 完整例子：源码与反汇编对照</a>
+<a class="lv2" href="#_1">本章小结</a>
+<a class="lv2" href="#_2">动手实践</a>
+</nav>
+</div>
+</div>
+
+<div id="searchPanel"></div>
+<script>window.__SEARCH_INDEX__ = "../search-index.json";</script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

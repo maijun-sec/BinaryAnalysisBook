@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 9 章 栈缓冲区溢出 | 二进制程序分析与 Pwn 入门</title>
+<meta name="description" content="第 9 章 栈缓冲区溢出 本章目标 ：解释一次超长输入如何沿栈向上覆盖保存的帧指针与返回地址，并据此判断程序被攻破后的三种可能结局。 - 说清栈溢出的触发条件与内存覆盖顺序。 - 指出被破坏的不止返回地址，局部指针与其他局部变量同样在射程之内。 - 区分崩溃、被劫持、看似正常三种结局，并掌握对应的防护开关。 9.1 原">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="btn menu-btn" id="menuBtn" title="目录">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">BP</span><span>二进制程序分析与 Pwn 入门</span></a>
+  <span class="spacer"></span>
+  <div class="searchbox">
+    <input id="searchInput" type="search" placeholder="搜索全书内容…" autocomplete="off">
+    <kbd>Ctrl K</kbd>
+  </div>
+  <a class="btn" href="../figures.html">图示</a>
+  <button class="btn" id="themeBtn" title="切换主题">☾</button>
+</header>
+
+<aside class="sidebar">
+<div class="side-part">开始之前</div>
+<a class="side-link" href="../part0-start/ch00-如何使用这本书.html"><span class="num">00</span>第 0 章 如何使用这本书</a>
+<div class="side-part">第一部分 二进制分析基础</div>
+<a class="side-link" href="../part1-basics/ch01-认识二进制程序.html"><span class="num">01</span>第 1 章 认识二进制程序</a>
+<a class="side-link" href="../part1-basics/ch02-ELF文件格式.html"><span class="num">02</span>第 2 章 ELF 文件格式</a>
+<a class="side-link" href="../part1-basics/ch03-二进制如何被加载.html"><span class="num">03</span>第 3 章 二进制是如何被加载的</a>
+<a class="side-link" href="../part1-basics/ch04-x86-64汇编入门.html"><span class="num">04</span>第 4 章 x86-64 汇编入门</a>
+<a class="side-link" href="../part1-basics/ch05-栈与栈帧.html"><span class="num">05</span>第 5 章 栈与栈帧</a>
+<a class="side-link" href="../part1-basics/ch06-安全编译选项.html"><span class="num">06</span>第 6 章 安全编译选项</a>
+<a class="side-link" href="../part1-basics/ch07-第一次动手分析.html"><span class="num">07</span>第 7 章 第一次动手分析</a>
+<div class="side-part">第二部分 二进制漏洞介绍</div>
+<a class="side-link" href="ch08-内存布局与内存安全.html"><span class="num">08</span>第 8 章 内存布局与内存安全</a>
+<a class="side-link active" href="ch09-栈溢出.html"><span class="num">09</span>第 9 章 栈缓冲区溢出</a>
+<a class="side-link" href="ch10-堆漏洞.html"><span class="num">10</span>第 10 章 堆漏洞</a>
+<a class="side-link" href="ch11-整数溢出与回绕.html"><span class="num">11</span>第 11 章 整数溢出与回绕</a>
+<a class="side-link" href="ch12-指针与生命周期问题.html"><span class="num">12</span>第 12 章 指针与对象生命周期</a>
+<a class="side-link" href="ch13-越界访问与off-by-one.html"><span class="num">13</span>第 13 章 越界访问与 off-by-one</a>
+<a class="side-link" href="ch14-格式化字符串漏洞.html"><span class="num">14</span>第 14 章 格式化字符串漏洞</a>
+<a class="side-link" href="ch15-信息泄露.html"><span class="num">15</span>第 15 章 信息泄露</a>
+<a class="side-link" href="ch16-其他逻辑类漏洞.html"><span class="num">16</span>第 16 章 其他逻辑类漏洞</a>
+<div class="side-part">第三部分 漏洞利用</div>
+<a class="side-link" href="../part3-exploit/ch17-漏洞利用原理.html"><span class="num">17</span>第 17 章 漏洞利用的原理</a>
+<a class="side-link" href="../part3-exploit/ch18-ROP基础.html"><span class="num">18</span>第 18 章 ROP 基础</a>
+<a class="side-link" href="../part3-exploit/ch19-ret2libc与libc泄露.html"><span class="num">19</span>第 19 章 ret2libc 与 libc 泄露</a>
+<a class="side-link" href="../part3-exploit/ch20-GOT-PLT与ret2plt.html"><span class="num">20</span>第 20 章 GOT/PLT 与 ret2plt</a>
+<a class="side-link" href="../part3-exploit/ch21-格式化字符串漏洞利用.html"><span class="num">21</span>第 21 章 格式化字符串漏洞的利用</a>
+<a class="side-link" href="../part3-exploit/ch22-堆利用入门.html"><span class="num">22</span>第 22 章 堆利用入门</a>
+<a class="side-link" href="../part3-exploit/ch23-绕过保护.html"><span class="num">23</span>第 23 章 绕过保护机制</a>
+<a class="side-link" href="../part3-exploit/ch24-SROP与高级技巧.html"><span class="num">24</span>第 24 章 SROP 与进阶技巧</a>
+<a class="side-link" href="../part3-exploit/ch25-one_gadget与实战.html"><span class="num">25</span>第 25 章 one_gadget 与完整实战</a>
+<div class="side-part">第四部分 pwn 工具的使用</div>
+<a class="side-link" href="../part4-tools/ch26-静态分析工具.html"><span class="num">26</span>第 26 章 静态分析工具</a>
+<a class="side-link" href="../part4-tools/ch27-动态分析工具.html"><span class="num">27</span>第 27 章 动态分析工具</a>
+<a class="side-link" href="../part4-tools/ch28-Sanitizer与内存检测.html"><span class="num">28</span>第 28 章 Sanitizer 与内存检测</a>
+<a class="side-link" href="../part4-tools/ch29-模糊测试与自动发现.html"><span class="num">29</span>第 29 章 模糊测试与自动发现</a>
+<a class="side-link" href="../part4-tools/ch30-Pwntools使用.html"><span class="num">30</span>第 30 章 pwntools 使用</a>
+<a class="side-link" href="../part4-tools/ch31-环境搭建与工作流.html"><span class="num">31</span>第 31 章 环境搭建与工作流</a>
+<div class="side-part">第五部分 从入门到进阶</div>
+<a class="side-link" href="../part5-roadmap/ch32-学习路线图.html"><span class="num">32</span>第 32 章 学习路线图</a>
+<a class="side-link" href="../part5-roadmap/ch33-CTF解题工作流.html"><span class="num">33</span>第 33 章 CTF 解题工作流</a>
+<a class="side-link" href="../part5-roadmap/ch34-常用速查表.html"><span class="num">34</span>第 34 章 常用速查表</a>
+<a class="side-link" href="../part5-roadmap/ch35-进阶方向与资源.html"><span class="num">35</span>第 35 章 进阶方向与学习资源</a>
+</aside>
+
+<div class="main">
+<div class="page">
+<main class="content">
+<h1 id="9">第 9 章 栈缓冲区溢出</h1>
+<blockquote>
+<p><strong>本章目标</strong>：解释一次超长输入如何沿栈向上覆盖保存的帧指针与返回地址，并据此判断程序被攻破后的三种可能结局。
+- 说清栈溢出的触发条件与内存覆盖顺序。
+- 指出被破坏的不止返回地址，局部指针与其他局部变量同样在射程之内。
+- 区分崩溃、被劫持、看似正常三种结局，并掌握对应的防护开关。</p>
+</blockquote>
+<h2 id="91">9.1 原理与触发条件</h2>
+<p>栈缓冲区溢出（stack buffer overflow）指的是：<strong>向一个栈上的固定大小缓冲区写入了超过其容量的数据</strong>。由于栈向低地址增长，而写入方向是低地址到高地址推进，超出的数据会依次覆盖它上方的内存：先是其他局部变量，接着是栈保护值（stack canary）、保存的帧指针（saved rbp），最后是返回地址（return address）。</p>
+<p>触发条件可以归纳为一句话：<strong>写入的长度不由缓冲区容量决定</strong>。典型来源有四类：</p>
+<table>
+<thead>
+<tr>
+<th>来源</th>
+<th>例子</th>
+<th>漏洞特征</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>无边界拷贝</td>
+<td>strcpy、strcat、sprintf、gets</td>
+<td>拷贝长度等于输入长度</td>
+</tr>
+<tr>
+<td>固定长度读写</td>
+<td>read(fd, buf, 1024) 而 buf 只有 64 字节</td>
+<td>常量写死，忽略缓冲区大小</td>
+</tr>
+<tr>
+<td>长度来自外部</td>
+<td>memcpy(dst, src, len)，len 由对端决定</td>
+<td>长度未与 dst 的容量比较</td>
+</tr>
+<tr>
+<td>循环拷贝</td>
+<td>逐字节复制直到遇到终止符</td>
+<td>终止符缺失时长度不可控</td>
+</tr>
+</tbody>
+</table>
+<p>注意后两类：即使调用的是 memcpy 这类「有长度参数」的函数，只要长度参数错误，溢出的成因和 strcpy 完全一样。</p>
+<h2 id="92-buf-saved-rbp">9.2 覆盖顺序：buf 到 saved rbp 再到返回地址</h2>
+<p>下面的示意图对比了正常栈帧与被溢出后的栈帧：</p>
+<p><img alt="栈缓冲区溢出前后对比" src="../images/11-stack-overflow.svg" /></p>
+<p><strong>图 9-1 从这张图要读出三件事：一是溢出写入沿着「低地址到高地址」推进；二是返回地址位于 saved rbp 之上，因此先被覆盖的是 rbp；三是启用栈保护时 canary 位于 buf 与 saved rbp 之间，返回前的校验会直接把程序打断。</strong></p>
+<p>对应的 x86-64 序言与尾声用 Intel 语法写成这样：</p>
+<div class="codehilite"><pre><span></span><code><span class="c1">; 序言（函数入口）</span>
+<span class="nf">push</span><span class="w"> </span><span class="no">rbp</span><span class="w">                  </span><span class="c1">; 保存调用者的 rbp</span>
+<span class="nf">mov</span><span class="w">  </span><span class="no">rbp</span><span class="p">,</span><span class="w"> </span><span class="no">rsp</span><span class="w">             </span><span class="c1">; 建立当前帧</span>
+<span class="nf">sub</span><span class="w">  </span><span class="no">rsp</span><span class="p">,</span><span class="w"> </span><span class="mi">0x40</span><span class="w">            </span><span class="c1">; 为局部变量（含 buf）预留空间</span>
+<span class="nf">mov</span><span class="w">  </span><span class="no">rax</span><span class="p">,</span><span class="w"> </span><span class="no">fs</span><span class="p">:[</span><span class="mi">0x28</span><span class="p">]</span><span class="w">       </span><span class="c1">; 读取栈保护值（仅在启用栈保护时出现）</span>
+<span class="nf">mov</span><span class="w">  </span><span class="p">[</span><span class="no">rbp-0x08</span><span class="p">],</span><span class="w"> </span><span class="no">rax</span><span class="w">      </span><span class="c1">; 存放 canary</span>
+
+<span class="c1">; 尾声（函数返回）</span>
+<span class="nf">mov</span><span class="w">  </span><span class="no">rax</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="no">rbp-0x08</span><span class="p">]</span><span class="w">      </span><span class="c1">; 取回 canary</span>
+<span class="nf">xor</span><span class="w">  </span><span class="no">rax</span><span class="p">,</span><span class="w"> </span><span class="no">fs</span><span class="p">:[</span><span class="mi">0x28</span><span class="p">]</span><span class="w">       </span><span class="c1">; 校验</span>
+<span class="nf">jne</span><span class="w"> </span><span class="no">__stack_chk_fail</span><span class="w">      </span><span class="c1">; 不匹配则终止</span>
+<span class="nf">leave</span><span class="w">                     </span><span class="c1">; 等价于 mov rsp, rbp; pop rbp</span>
+<span class="nf">ret</span><span class="w">                      </span><span class="c1">; 弹出返回地址并跳转</span>
+</code></pre></div>
+
+<blockquote class="callout-note">
+<p><strong>注意</strong>
+- objdump 默认输出的是 AT&amp;T 语法（源操作数在前、寄存器带百分号），与上面的 Intel 语法相反；反汇编时用 objdump -M intel 切换。
+- 上面这段是加了栈保护的版本；去掉保护后，序言只剩下 push/mov/sub 三条，尾声只剩下 leave/ret。</p>
+</blockquote>
+<h2 id="93">9.3 被破坏的不止返回地址</h2>
+<p>溢出点是连续的，因此返回地址上方的所有东西都在射程内：</p>
+<ol>
+<li><strong>局部变量</strong>：同一帧里的其他数组、计数器和标志位。它们被覆盖后程序仍可能正常返回，只是结果算错了——这属于「看似正常」的结局。</li>
+<li><strong>局部指针</strong>：栈帧里保存的指针变量被覆盖后，程序会把受控数据当成指针解引用，等价于一次任意读或任意写。这是绕过栈保护的一种常见思路：先泄漏 canary，再用有效指针完成写入。</li>
+<li><strong>栈保护值 canary</strong>：位于局部变量与 saved rbp 之间（x86-64 上是 rbp 减 8 处）。它在函数序言从 fs 段读取并存放，尾声取出比较，不一致就调用 __stack_chk_fail。canary 的最低字节为 0，因此<strong>读出这一个零字节只能确认 canary 的位置，完整值还要靠逐字节覆盖的方式一位一位试出来</strong>——这是第 13 章 off-by-one 读的典型用途。</li>
+<li><strong>保存的 rbp 与返回地址</strong>：rbp 被覆盖后，函数返回时 leave 会把 rsp 恢复到受控值，程序往往直接崩溃；返回地址被覆盖则意味着程序跳到受控地址。</li>
+</ol>
+<h2 id="94">9.4 栈破坏后的三种结局</h2>
+<table>
+<thead>
+<tr>
+<th>结局</th>
+<th>触发条件</th>
+<th>外部表现</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>崩溃</td>
+<td>覆盖了 canary，或返回地址被覆盖成无效地址</td>
+<td>SIGSEGV 或 abort，进程终止</td>
+</tr>
+<tr>
+<td>被劫持</td>
+<td>返回地址被替换为有效地址或 ROP 链入口</td>
+<td>程序按攻击者的意图执行</td>
+</tr>
+<tr>
+<td>看似正常</td>
+<td>只覆盖了不影响控制流的局部变量</td>
+<td>程序正常返回，只是数据被改了</td>
+</tr>
+</tbody>
+</table>
+<p>第三种结局最容易被忽略：溢出把一个长度为 16 的数组写成 20 字节，若后面这 4 字节不属于任何关键变量，程序会正常退出，fuzzing 甚至不会报错。反过来说，「崩溃」也不一定是漏洞被利用了，可能只是长度写错了。</p>
+<h2 id="95">9.5 栈溢出与其他内存错误的区别</h2>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>栈溢出</th>
+<th>堆溢出</th>
+<th>格式化串</th>
+<th>逻辑漏洞</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>需要外部输入</td>
+<td>通常需要</td>
+<td>通常需要</td>
+<td>通常需要</td>
+<td>不一定</td>
+</tr>
+<tr>
+<td>位置是否固定</td>
+<td>固定，偏移可预测</td>
+<td>不固定，需了解分配顺序</td>
+<td>由格式串控制</td>
+<td>无越界</td>
+</tr>
+<tr>
+<td>主要后果</td>
+<td>控制流破坏</td>
+<td>元数据破坏、类型混淆</td>
+<td>任意读、任意写</td>
+<td>绕过检查</td>
+</tr>
+<tr>
+<td>利用难度</td>
+<td>相对低</td>
+<td>相对高</td>
+<td>需要定位偏移</td>
+<td>取决于后果</td>
+</tr>
+</tbody>
+</table>
+<p>栈溢出的独特之处在于<strong>栈帧布局是编译期决定的、每次运行都一致</strong>，因此覆盖到返回地址的偏移是稳定的常量。这也是它成为入门级利用首选的原因。</p>
+<h2 id="96">9.6 防护机制与编译开关</h2>
+<table>
+<thead>
+<tr>
+<th>机制</th>
+<th>作用</th>
+<th>开关</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>栈保护值</td>
+<td>校验返回前栈是否被改动</td>
+<td>-fstack-protector-strong</td>
+</tr>
+<tr>
+<td>NX</td>
+<td>栈与堆不可执行</td>
+<td>-z noexecstack（Linux 默认开启）</td>
+</tr>
+<tr>
+<td>ASLR</td>
+<td>随机化栈、堆、库与 PIE 基址</td>
+<td>内核 randomize_va_space</td>
+</tr>
+<tr>
+<td>PIE</td>
+<td>可执行文件本身随机加载</td>
+<td>-fPIE -pie</td>
+</tr>
+<tr>
+<td>FORTIFY</td>
+<td>编译期检查部分 libc 拷贝长度</td>
+<td>-D_FORTIFY_SOURCE=2</td>
+</tr>
+</tbody>
+</table>
+<p>FORTIFY 值得单说：它能把 sprintf(buf, "%s", s) 改写成带长度检查的版本，但只覆盖编译器能识别出固定目标缓冲区的调用点。写成 char *p = buf; sprintf(p, ...) 之后，检查就失效了。</p>
+<h2 id="97">9.7 漏洞版与修复版</h2>
+<div class="codehilite"><pre><span></span><code><span class="cm">/* 漏洞版：读入长度与缓冲区容量无关 */</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;unistd.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdio.h&gt;</span>
+
+<span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">vulnerable</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kt">char</span><span class="w"> </span><span class="n">buf</span><span class="p">[</span><span class="mi">64</span><span class="p">];</span>
+<span class="w">    </span><span class="kt">ssize_t</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">read</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="mi">1024</span><span class="p">);</span><span class="w">   </span><span class="cm">/* 漏洞点：一次读 1024 字节进 64 字节缓冲区 */</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+<span class="w">    </span><span class="n">buf</span><span class="p">[</span><span class="n">n</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sc">'\0'</span><span class="p">;</span><span class="w">                   </span><span class="cm">/* 额外的一处隐患：n 可能远大于 64 */</span>
+<span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"%s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="n">vulnerable</span><span class="p">();</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code><span class="cm">/* 修复版：长度受容量约束，且终止符位置明确 */</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;unistd.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdio.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string.h&gt;</span>
+
+<span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">safe_version</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kt">char</span><span class="w"> </span><span class="n">buf</span><span class="p">[</span><span class="mi">64</span><span class="p">];</span>
+<span class="w">    </span><span class="kt">size_t</span><span class="w"> </span><span class="n">cap</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">buf</span><span class="p">);</span>
+<span class="w">    </span><span class="kt">ssize_t</span><span class="w"> </span><span class="n">n</span><span class="p">;</span>
+
+<span class="w">    </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">read</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="n">cap</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span><span class="w">        </span><span class="cm">/* 关键：最多读 cap-1，给终止符留位置 */</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+<span class="w">    </span><span class="n">buf</span><span class="p">[</span><span class="n">n</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sc">'\0'</span><span class="p">;</span><span class="w">                   </span><span class="cm">/* 关键：下标不会超过 cap-1 */</span>
+<span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"%s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="n">safe_version</span><span class="p">();</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>修复版改了两处：把读取长度限制为容量减一，并把终止符写在合法范围内。但要注意 read 只保证读到多少字节，并不保证读到终止符，所以上面的修复版仍然建议配合 strnlen 之类的处理，真正的健壮写法见第 13 章。</p>
+<p>编译与验证：</p>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>gcc<span class="w"> </span>-O0<span class="w"> </span>-fno-stack-protector<span class="w"> </span>-o<span class="w"> </span>stack_vuln<span class="w"> </span>stack_vuln.c
+$<span class="w"> </span>gcc<span class="w"> </span>-O0<span class="w"> </span>-fstack-protector-strong<span class="w"> </span>-o<span class="w"> </span>stack_safe<span class="w"> </span>stack_safe.c
+$<span class="w"> </span>./stack_vuln
+（输入<span class="w"> </span><span class="m">100</span><span class="w"> </span>个<span class="w"> </span>A<span class="w"> </span>后进程终止）
+</code></pre></div>
+
+<h2 id="98">9.8 优化等级会改变栈帧布局</h2>
+<p>前面描述的栈帧布局是 -O0 下的典型形态，它便于教学但不是唯一真相：</p>
+<ul>
+<li><strong>-O0</strong>：局部变量基本都放在栈上，布局相对直观，偏移稳定，适合用来练习。</li>
+<li><strong>-O1 及以上</strong>：局部变量可能被提升到寄存器，甚至整个函数被内联进调用者。此时原本位于栈上的缓冲区可能根本不在栈上，经典的「缓冲区紧贴 saved rbp」不再成立。</li>
+<li><strong>栈对齐</strong>：x86-64 System V ABI 要求函数入口处 rsp 相对 16 字节对齐，序言里的 sub rsp 立即数必须保持这一点。在栈上排布数据时偏移要按这个规则计算，否则程序会在第一条使用对齐向量指令的地方崩溃。</li>
+</ul>
+<p>结论是：<strong>任何偏移都要用目标编译器实际生成的汇编来确认</strong>，不要照搬教科书里的数字。确认方法有三种：反汇编序言看 sub rsp 的立即数、在 GDB 里用 info frame 看当前帧的布局、用 pwntools 的 ELF 类读取函数地址做差。</p>
+<h2 id="99">9.9 判断一次崩溃是不是利用成功</h2>
+<p>程序崩溃的方式本身就是线索：</p>
+<table>
+<thead>
+<tr>
+<th>现象</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>输出 stack smashing detected 后 abort</td>
+<td>覆盖到了 canary，检测机制生效</td>
+</tr>
+<tr>
+<td>SIGSEGV，故障地址是 0x41414141 一类的值</td>
+<td>返回地址被覆盖成了无效地址</td>
+</tr>
+<tr>
+<td>SIGSEGV，故障地址是 0</td>
+<td>空指针解引用，多半与本次溢出无关</td>
+</tr>
+<tr>
+<td>SIGSEGV，故障地址落在某段有效代码</td>
+<td>返回地址被改成了有效地址，程序跳到了别处</td>
+</tr>
+<tr>
+<td>程序正常退出但结果异常</td>
+<td>只覆盖了非关键数据</td>
+</tr>
+</tbody>
+</table>
+<p>区分这几种情况可以看 dmesg 里内核记录的故障地址，或在 GDB 里打印崩溃处的 rip 与 faulting address：明显是人写的字节（例如 0x41414141）说明控制流数据已被改；故障地址落在栈上或库里的合法范围，说明劫持可能已经发生，接下来的任务是观察程序接下来做了什么。</p>
+<h2 id="_1">本章小结</h2>
+<ul>
+<li>栈溢出是「写入长度与缓冲区容量脱钩」的直接后果，根因在长度校验而非拷贝函数本身。</li>
+<li>覆盖顺序由栈向上推进：其他局部变量、局部指针、canary、saved rbp、返回地址。</li>
+<li>栈破坏后的结局有三种：崩溃、被劫持、看似正常，第三种最容易被漏检。</li>
+<li>栈帧布局在编译期确定、运行期稳定，偏移可预测，这是它比堆利用更易上手的原因。</li>
+<li>防护要成套使用：canary 抗直接覆盖，NX 与 ASLR 增加利用成本，FORTIFY 补上部分缺失的边界检查。</li>
+</ul>
+<h2 id="_2">动手实践</h2>
+<ol>
+<li>编译漏洞版并观察崩溃位置：</li>
+</ol>
+<p><code>bash
+   gcc -O0 -fno-stack-protector -o stack_vuln stack_vuln.c
+   python -c "import sys; sys.stdout.buffer.write(b'A'*100+b'\n')" | ./stack_vuln</code></p>
+<ol start="2">
+<li>在 GDB 中确认返回地址被覆盖的位置：</li>
+</ol>
+<p><code>gdb
+   gdb -q ./stack_vuln
+   (gdb) set disassembly-flavor intel
+   (gdb) break *main
+   (gdb) run
+   (gdb) info registers rsp rbp
+   (gdb) x/8gx $rbp-0x40
+   (gdb) x/4gx $rbp</code></p>
+<ol start="3">
+<li>用 readelf 检查两个二进制的差异：</li>
+</ol>
+<p><code>bash
+   readelf -sW ./stack_vuln | grep -i stack_chk
+   readelf -sW ./stack_safe | grep -i stack_chk</code></p>
+<ol start="4">
+<li>
+<p>打开栈保护后重跑第 1 步，观察错误信息从 SIGSEGV 变成 stack smashing detected。</p>
+</li>
+<li>
+<p>用 objdump -d -M intel 对比两个二进制的序言尾声，记录 canary 相关指令的位置。</p>
+</li>
+</ol>
+<div class="pager"><a class="prev" href="ch08-内存布局与内存安全.html"><small>上一章</small><b>第 8 章 内存布局与内存安全</b></a><a class="next" href="ch10-堆漏洞.html"><small>下一章</small><b>第 10 章 堆漏洞</b></a></div>
+</main>
+<nav class="toc-right">
+<div class="t-h">本页目录</div>
+<a class="lv2" href="#91">9.1 原理与触发条件</a>
+<a class="lv2" href="#92-buf-saved-rbp">9.2 覆盖顺序：buf 到 saved rbp 再到返回地址</a>
+<a class="lv2" href="#93">9.3 被破坏的不止返回地址</a>
+<a class="lv2" href="#94">9.4 栈破坏后的三种结局</a>
+<a class="lv2" href="#95">9.5 栈溢出与其他内存错误的区别</a>
+<a class="lv2" href="#96">9.6 防护机制与编译开关</a>
+<a class="lv2" href="#97">9.7 漏洞版与修复版</a>
+<a class="lv2" href="#98">9.8 优化等级会改变栈帧布局</a>
+<a class="lv2" href="#99">9.9 判断一次崩溃是不是利用成功</a>
+<a class="lv2" href="#_1">本章小结</a>
+<a class="lv2" href="#_2">动手实践</a>
+</nav>
+</div>
+</div>
+
+<div id="searchPanel"></div>
+<script>window.__SEARCH_INDEX__ = "../search-index.json";</script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 34 章 常用速查表 | 二进制程序分析与 Pwn 入门</title>
+<meta name="description" content="第 34 章 常用速查表 本章目标 ：把日常最高频的命令、API 与指令固化到一页上，做题时可以直接查，而不是每次都去翻文档。 34.1 GDB 命令速查 目的 命令 说明 启动并停在 main b *main / run 断在函数入口 停在第一条源码 start 比 run 更省事 反汇编 disas / disas">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="btn menu-btn" id="menuBtn" title="目录">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">BP</span><span>二进制程序分析与 Pwn 入门</span></a>
+  <span class="spacer"></span>
+  <div class="searchbox">
+    <input id="searchInput" type="search" placeholder="搜索全书内容…" autocomplete="off">
+    <kbd>Ctrl K</kbd>
+  </div>
+  <a class="btn" href="../figures.html">图示</a>
+  <button class="btn" id="themeBtn" title="切换主题">☾</button>
+</header>
+
+<aside class="sidebar">
+<div class="side-part">开始之前</div>
+<a class="side-link" href="../part0-start/ch00-如何使用这本书.html"><span class="num">00</span>第 0 章 如何使用这本书</a>
+<div class="side-part">第一部分 二进制分析基础</div>
+<a class="side-link" href="../part1-basics/ch01-认识二进制程序.html"><span class="num">01</span>第 1 章 认识二进制程序</a>
+<a class="side-link" href="../part1-basics/ch02-ELF文件格式.html"><span class="num">02</span>第 2 章 ELF 文件格式</a>
+<a class="side-link" href="../part1-basics/ch03-二进制如何被加载.html"><span class="num">03</span>第 3 章 二进制是如何被加载的</a>
+<a class="side-link" href="../part1-basics/ch04-x86-64汇编入门.html"><span class="num">04</span>第 4 章 x86-64 汇编入门</a>
+<a class="side-link" href="../part1-basics/ch05-栈与栈帧.html"><span class="num">05</span>第 5 章 栈与栈帧</a>
+<a class="side-link" href="../part1-basics/ch06-安全编译选项.html"><span class="num">06</span>第 6 章 安全编译选项</a>
+<a class="side-link" href="../part1-basics/ch07-第一次动手分析.html"><span class="num">07</span>第 7 章 第一次动手分析</a>
+<div class="side-part">第二部分 二进制漏洞介绍</div>
+<a class="side-link" href="../part2-vulns/ch08-内存布局与内存安全.html"><span class="num">08</span>第 8 章 内存布局与内存安全</a>
+<a class="side-link" href="../part2-vulns/ch09-栈溢出.html"><span class="num">09</span>第 9 章 栈缓冲区溢出</a>
+<a class="side-link" href="../part2-vulns/ch10-堆漏洞.html"><span class="num">10</span>第 10 章 堆漏洞</a>
+<a class="side-link" href="../part2-vulns/ch11-整数溢出与回绕.html"><span class="num">11</span>第 11 章 整数溢出与回绕</a>
+<a class="side-link" href="../part2-vulns/ch12-指针与生命周期问题.html"><span class="num">12</span>第 12 章 指针与对象生命周期</a>
+<a class="side-link" href="../part2-vulns/ch13-越界访问与off-by-one.html"><span class="num">13</span>第 13 章 越界访问与 off-by-one</a>
+<a class="side-link" href="../part2-vulns/ch14-格式化字符串漏洞.html"><span class="num">14</span>第 14 章 格式化字符串漏洞</a>
+<a class="side-link" href="../part2-vulns/ch15-信息泄露.html"><span class="num">15</span>第 15 章 信息泄露</a>
+<a class="side-link" href="../part2-vulns/ch16-其他逻辑类漏洞.html"><span class="num">16</span>第 16 章 其他逻辑类漏洞</a>
+<div class="side-part">第三部分 漏洞利用</div>
+<a class="side-link" href="../part3-exploit/ch17-漏洞利用原理.html"><span class="num">17</span>第 17 章 漏洞利用的原理</a>
+<a class="side-link" href="../part3-exploit/ch18-ROP基础.html"><span class="num">18</span>第 18 章 ROP 基础</a>
+<a class="side-link" href="../part3-exploit/ch19-ret2libc与libc泄露.html"><span class="num">19</span>第 19 章 ret2libc 与 libc 泄露</a>
+<a class="side-link" href="../part3-exploit/ch20-GOT-PLT与ret2plt.html"><span class="num">20</span>第 20 章 GOT/PLT 与 ret2plt</a>
+<a class="side-link" href="../part3-exploit/ch21-格式化字符串漏洞利用.html"><span class="num">21</span>第 21 章 格式化字符串漏洞的利用</a>
+<a class="side-link" href="../part3-exploit/ch22-堆利用入门.html"><span class="num">22</span>第 22 章 堆利用入门</a>
+<a class="side-link" href="../part3-exploit/ch23-绕过保护.html"><span class="num">23</span>第 23 章 绕过保护机制</a>
+<a class="side-link" href="../part3-exploit/ch24-SROP与高级技巧.html"><span class="num">24</span>第 24 章 SROP 与进阶技巧</a>
+<a class="side-link" href="../part3-exploit/ch25-one_gadget与实战.html"><span class="num">25</span>第 25 章 one_gadget 与完整实战</a>
+<div class="side-part">第四部分 pwn 工具的使用</div>
+<a class="side-link" href="../part4-tools/ch26-静态分析工具.html"><span class="num">26</span>第 26 章 静态分析工具</a>
+<a class="side-link" href="../part4-tools/ch27-动态分析工具.html"><span class="num">27</span>第 27 章 动态分析工具</a>
+<a class="side-link" href="../part4-tools/ch28-Sanitizer与内存检测.html"><span class="num">28</span>第 28 章 Sanitizer 与内存检测</a>
+<a class="side-link" href="../part4-tools/ch29-模糊测试与自动发现.html"><span class="num">29</span>第 29 章 模糊测试与自动发现</a>
+<a class="side-link" href="../part4-tools/ch30-Pwntools使用.html"><span class="num">30</span>第 30 章 pwntools 使用</a>
+<a class="side-link" href="../part4-tools/ch31-环境搭建与工作流.html"><span class="num">31</span>第 31 章 环境搭建与工作流</a>
+<div class="side-part">第五部分 从入门到进阶</div>
+<a class="side-link" href="ch32-学习路线图.html"><span class="num">32</span>第 32 章 学习路线图</a>
+<a class="side-link" href="ch33-CTF解题工作流.html"><span class="num">33</span>第 33 章 CTF 解题工作流</a>
+<a class="side-link active" href="ch34-常用速查表.html"><span class="num">34</span>第 34 章 常用速查表</a>
+<a class="side-link" href="ch35-进阶方向与资源.html"><span class="num">35</span>第 35 章 进阶方向与学习资源</a>
+</aside>
+
+<div class="main">
+<div class="page">
+<main class="content">
+<h1 id="34">第 34 章 常用速查表</h1>
+<blockquote>
+<p><strong>本章目标</strong>：把日常最高频的命令、API 与指令固化到一页上，做题时可以直接查，而不是每次都去翻文档。</p>
+</blockquote>
+<h2 id="341-gdb">34.1 GDB 命令速查</h2>
+<table>
+<thead>
+<tr>
+<th>目的</th>
+<th>命令</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>启动并停在 main</td>
+<td>b *main / run</td>
+<td>断在函数入口</td>
+</tr>
+<tr>
+<td>停在第一条源码</td>
+<td>start</td>
+<td>比 run 更省事</td>
+</tr>
+<tr>
+<td>反汇编</td>
+<td>disas / disas func</td>
+<td>反汇编当前函数或指定函数</td>
+</tr>
+<tr>
+<td>看指令</td>
+<td>x/20i $pc</td>
+<td>从当前指令开始看 20 条</td>
+</tr>
+<tr>
+<td>看内存</td>
+<td>x/20gx $rsp</td>
+<td>8 字节一组按十六进制看</td>
+</tr>
+<tr>
+<td>看字符串</td>
+<td>x/s $rdi</td>
+<td>把地址当字符串读出来</td>
+</tr>
+<tr>
+<td>看寄存器</td>
+<td>info registers / p $rax</td>
+<td>全部 / 单个</td>
+</tr>
+<tr>
+<td>看变量</td>
+<td>p buf / p/x &amp;buf</td>
+<td>打印值 / 地址</td>
+</tr>
+<tr>
+<td>单步（不进入函数）</td>
+<td>ni</td>
+<td>next instruction</td>
+</tr>
+<tr>
+<td>单步（进入函数）</td>
+<td>si</td>
+<td>step instruction</td>
+</tr>
+<tr>
+<td>源码级单步</td>
+<td>next / step</td>
+<td>有调试信息时可用</td>
+</tr>
+<tr>
+<td>继续</td>
+<td>c / continue</td>
+<td>跑到下一个断点</td>
+</tr>
+<tr>
+<td>看栈</td>
+<td>bt</td>
+<td>回溯调用栈</td>
+</tr>
+<tr>
+<td>切换栈帧</td>
+<td>frame N</td>
+<td>切换到第 N 层</td>
+</tr>
+<tr>
+<td>内存映射</td>
+<td>info proc mappings / vmmap</td>
+<td>看各段权限与地址</td>
+</tr>
+<tr>
+<td>打开/关闭 ASLR</td>
+<td>set disable-randomization on/off</td>
+<td>本地调试常开</td>
+</tr>
+<tr>
+<td>附加进程</td>
+<td>gdb -p PID</td>
+<td>附加到运行中的程序</td>
+</tr>
+<tr>
+<td>系统调用断点</td>
+<td>catch syscall open</td>
+<td>在系统调用入口停下</td>
+</tr>
+<tr>
+<td>内存写监视</td>
+<td>watch *0x404000</td>
+<td>监控某地址变化</td>
+</tr>
+<tr>
+<td>退出</td>
+<td>quit</td>
+<td>结束 GDB</td>
+</tr>
+</tbody>
+</table>
+<blockquote class="callout-tip">
+<p><strong>要点</strong>：pwndbg 插件把这些命令进一步简化，vmmap、context、telescope、heap、bins 等命令在做堆题时几乎是必需品。</p>
+</blockquote>
+<h2 id="342-elf">34.2 ELF 与保护机制速查</h2>
+<table>
+<thead>
+<tr>
+<th>命令</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>file ./bin</td>
+<td>文件类型、架构、是否 stripped、是否静态链接</td>
+</tr>
+<tr>
+<td>checksec --file=./bin</td>
+<td>NX / PIE / Canary / RELRO 状态</td>
+</tr>
+<tr>
+<td>readelf -h ./bin</td>
+<td>ELF 头</td>
+</tr>
+<tr>
+<td>readelf -S ./bin</td>
+<td>节表（Section Header）</td>
+</tr>
+<tr>
+<td>readelf -l ./bin</td>
+<td>段表（Program Header）与权限</td>
+</tr>
+<tr>
+<td>readelf -r ./bin</td>
+<td>重定位表</td>
+</tr>
+<tr>
+<td>readelf -d ./bin</td>
+<td>动态节（依赖库、RPATH 等）</td>
+</tr>
+<tr>
+<td>readelf -s ./bin</td>
+<td>符号表</td>
+</tr>
+<tr>
+<td>objdump -d -M intel ./bin</td>
+<td>Intel 语法反汇编</td>
+</tr>
+<tr>
+<td>objdump -d -M intel -j .plt ./bin</td>
+<td>只看 PLT</td>
+</tr>
+<tr>
+<td>objdump -s -j .rodata ./bin</td>
+<td>导出 .rodata 原始字节</td>
+</tr>
+<tr>
+<td>nm ./bin / nm -D ./bin</td>
+<td>符号表 / 动态符号表</td>
+</tr>
+<tr>
+<td>strings -a ./bin</td>
+<td>可打印字符串</td>
+</tr>
+<tr>
+<td>ldd ./bin</td>
+<td>依赖的动态库</td>
+</tr>
+<tr>
+<td>patchelf --print-needed ./bin</td>
+<td>查看依赖</td>
+</tr>
+</tbody>
+</table>
+<h2 id="343-pwntools-api">34.3 pwntools API 速查</h2>
+<table>
+<thead>
+<tr>
+<th>API</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ELF('./bin')</td>
+<td>提供 .plt / .got / .symbols / .address / .search</td>
+</tr>
+<tr>
+<td>process('./bin')</td>
+<td>启动本地进程并接管 IO</td>
+</tr>
+<tr>
+<td>remote(host, port)</td>
+<td>连接远程服务</td>
+</tr>
+<tr>
+<td>gdb.debug('./bin', gdbscript)</td>
+<td>在 GDB 中启动并调试</td>
+</tr>
+<tr>
+<td>context.arch / context.log_level</td>
+<td>架构与日志级别</td>
+</tr>
+<tr>
+<td>context.binary = './bin'</td>
+<td>自动设置 arch、端序与 libc</td>
+</tr>
+<tr>
+<td>ROP(elf)</td>
+<td>检索 gadget、构造链</td>
+</tr>
+<tr>
+<td>ROP(elf).gadgets</td>
+<td>已找到的 gadget 字典</td>
+</tr>
+<tr>
+<td>fmtstr_payload(offset, {addr: value})</td>
+<td>生成格式化字符串写入 payload</td>
+</tr>
+<tr>
+<td>cyclic(n) / cyclic_find(s)</td>
+<td>生成循环模式 / 定位偏移</td>
+</tr>
+<tr>
+<td>p.send / sendline / sendafter</td>
+<td>发送数据（是否换行、带不带提示符）</td>
+</tr>
+<tr>
+<td>p.recv(n) / recvline() / recvuntil(s)</td>
+<td>接收数据</td>
+</tr>
+<tr>
+<td>p.recvall(timeout=1)</td>
+<td>收完所有输出</td>
+</tr>
+<tr>
+<td>p.interactive()</td>
+<td>交出终端交互</td>
+</tr>
+<tr>
+<td>p.clean(timeout=1)</td>
+<td>清空缓冲</td>
+</tr>
+<tr>
+<td>p64(x) / u64(b)</td>
+<td>打包与解包 64 位整数</td>
+</tr>
+<tr>
+<td>flat(bs)</td>
+<td>展开为 8 字节打包形式</td>
+</tr>
+</tbody>
+</table>
+<h2 id="344-rop-gadget">34.4 ROP gadget 速查</h2>
+<table>
+<thead>
+<tr>
+<th>Gadget</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>pop rdi ; ret</td>
+<td>设置第 1 个参数</td>
+</tr>
+<tr>
+<td>pop rsi ; ret</td>
+<td>设置第 2 个参数</td>
+</tr>
+<tr>
+<td>pop rdx ; ret</td>
+<td>设置第 3 个参数（libc 中常需 ret2csu 辅助）</td>
+</tr>
+<tr>
+<td>pop rax ; ret</td>
+<td>设置返回值或系统调用号</td>
+</tr>
+<tr>
+<td>pop r10 ; ret</td>
+<td>设置第 4 个参数</td>
+</tr>
+<tr>
+<td>ret</td>
+<td>跳转 / 用于栈对齐</td>
+</tr>
+<tr>
+<td>leave ; ret</td>
+<td>栈迁移（stack pivot）</td>
+</tr>
+<tr>
+<td>pop rbp ; ret</td>
+<td>调整 rbp，配合栈迁移</td>
+</tr>
+</tbody>
+</table>
+<p>检索命令：</p>
+<div class="codehilite"><pre><span></span><code>ROPgadget<span class="w"> </span>--binary<span class="w"> </span>./vuln<span class="w"> </span>--only<span class="w"> </span><span class="s2">"pop|ret"</span>
+ROPgadget<span class="w"> </span>--binary<span class="w"> </span>./libc.so.6<span class="w"> </span>--only<span class="w"> </span><span class="s2">"pop|ret"</span>
+ROPgadget<span class="w"> </span>--binary<span class="w"> </span>./vuln<span class="w"> </span>--depth<span class="w"> </span><span class="m">5</span><span class="w"> </span>--string<span class="w"> </span><span class="s2">"flag"</span>
+one_gadget<span class="w"> </span>./libc.so.6
+</code></pre></div>
+
+<h2 id="345">34.5 常用系统调用</h2>
+<p><img alt="常用系统调用速查表" src="../images/42-syscall-table.svg" /></p>
+<p><strong>图 34-1 x86-64 常用系统调用编号、参数寄存器与调用约定</strong></p>
+<table>
+<thead>
+<tr>
+<th>编号</th>
+<th>名称</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>read</td>
+<td>从 fd 读数据</td>
+</tr>
+<tr>
+<td>1</td>
+<td>write</td>
+<td>向 fd 写数据</td>
+</tr>
+<tr>
+<td>2</td>
+<td>open</td>
+<td>打开文件</td>
+</tr>
+<tr>
+<td>3</td>
+<td>close</td>
+<td>关闭 fd</td>
+</tr>
+<tr>
+<td>9</td>
+<td>mmap</td>
+<td>映射内存（可用于改变权限）</td>
+</tr>
+<tr>
+<td>10</td>
+<td>mprotect</td>
+<td>修改内存页权限</td>
+</tr>
+<tr>
+<td>12</td>
+<td>brk</td>
+<td>调整堆边界</td>
+</tr>
+<tr>
+<td>59</td>
+<td>execve</td>
+<td>执行新程序</td>
+</tr>
+<tr>
+<td>60</td>
+<td>exit</td>
+<td>退出进程</td>
+</tr>
+<tr>
+<td>231</td>
+<td>exit_group</td>
+<td>退出整个线程组</td>
+</tr>
+</tbody>
+</table>
+<p>系统调用约定：rax 放调用号，参数依次放 rdi、rsi、rdx、r10、r8、r9，执行 syscall 指令；rcx 与 r11 会被破坏。</p>
+<h2 id="346-intel">34.6 汇编指令速查（Intel 语法）</h2>
+<table>
+<thead>
+<tr>
+<th>指令</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>mov dst, src</td>
+<td>传送</td>
+</tr>
+<tr>
+<td>lea dst, [base+index*scale+disp]</td>
+<td>计算地址</td>
+</tr>
+<tr>
+<td>xor a, a</td>
+<td>清零（也是最短的置零手法）</td>
+</tr>
+<tr>
+<td>add / sub / inc / dec</td>
+<td>算术</td>
+</tr>
+<tr>
+<td>imul dst, src</td>
+<td>乘法</td>
+</tr>
+<tr>
+<td>cmp a, b</td>
+<td>比较，只设标志位</td>
+</tr>
+<tr>
+<td>test a, b</td>
+<td>按位与，只设标志位</td>
+</tr>
+<tr>
+<td>jmp / je / jne / jg / jl</td>
+<td>跳转与条件跳转</td>
+</tr>
+<tr>
+<td>push / pop</td>
+<td>压栈 / 弹栈</td>
+</tr>
+<tr>
+<td>call / ret</td>
+<td>调用 / 返回</td>
+</tr>
+<tr>
+<td>leave</td>
+<td>等价于 mov rsp, rbp; pop rbp</td>
+</tr>
+<tr>
+<td>syscall</td>
+<td>陷入内核</td>
+</tr>
+<tr>
+<td>nop</td>
+<td>空操作</td>
+</tr>
+</tbody>
+</table>
+<p>标志位：ZF（零）、CF（进位）、SF（符号）、OF（溢出）——条件跳转靠它们。</p>
+<h2 id="347">34.7 命令行与文件约定</h2>
+<div class="codehilite"><pre><span></span><code><span class="c1"># 编译练习用漏洞程序</span>
+gcc<span class="w"> </span>-fno-stack-protector<span class="w"> </span>-no-pie<span class="w"> </span>-z<span class="w"> </span>execstack<span class="w"> </span>-o<span class="w"> </span>vuln<span class="w"> </span>vuln.c
+
+<span class="c1"># 常用分析组合</span>
+file<span class="w"> </span>vuln<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>checksec<span class="w"> </span>--file<span class="o">=</span>vuln<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>readelf<span class="w"> </span>-h<span class="w"> </span>vuln<span class="w"> </span><span class="p">|</span><span class="w"> </span>head
+
+<span class="c1"># 查找 gadget</span>
+ROPgadget<span class="w"> </span>--binary<span class="w"> </span>vuln<span class="w"> </span>--only<span class="w"> </span><span class="s2">"pop|ret"</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>head<span class="w"> </span>-20
+
+<span class="c1"># 定位偏移</span>
+python3<span class="w"> </span>-c<span class="w"> </span><span class="s2">"from pwn import *; print(cyclic_find(open('out','rb').read()))"</span>
+
+<span class="c1"># 目录约定</span>
+chall/<span class="w">    </span>题目二进制
+exp/<span class="w">      </span>解题脚本
+libc/<span class="w">     </span>题目提供的<span class="w"> </span>libc<span class="w"> </span>与调试符号
+tools/<span class="w">    </span>自制工具脚本
+notes/<span class="w">    </span>笔记与题解
+</code></pre></div>
+
+<h2 id="_1">本章小结</h2>
+<ul>
+<li>GDB、ELF 工具、pwntools、ROP gadget、系统调用、汇编指令、命令行约定七张表覆盖了日常 90% 的查阅需求。</li>
+<li>GDB 里最容易忘的是 ni 与 si 的区别：ni 不进入函数，si 进入函数。</li>
+<li>pwntools 里最常用的是 ELF、process/remote、cyclic/cyclic_find、fmtstr_payload 与 p64/u64。</li>
+<li>系统调用参数寄存器是 rdi、rsi、rdx、r10、r8、r9，与普通函数调用的前六个参数寄存器不同（第四个是 r10 而不是 rcx）。</li>
+<li>把这张表复制到自己的笔记里，每解决一个新问题就往上补一行。</li>
+</ul>
+<h2 id="_2">动手实践</h2>
+<ol>
+<li>在自己的环境里把 34.1 的每条 GDB 命令都在一个简单程序上敲一遍，尤其是 x/20gx、x/s、info proc mappings 三条。</li>
+<li>写一个小脚本，调用 pwntools 的 ELF 对象，打印出目标程序的 plt、got 与关键符号偏移。</li>
+<li>把本章七张表整理进个人笔记，标注哪些命令你已经能默写。</li>
+<li>在你的下一道题目里，至少刻意使用三条平时不用的命令，并记录它们的效果。</li>
+</ol>
+<div class="pager"><a class="prev" href="ch33-CTF解题工作流.html"><small>上一章</small><b>第 33 章 CTF 解题工作流</b></a><a class="next" href="ch35-进阶方向与资源.html"><small>下一章</small><b>第 35 章 进阶方向与学习资源</b></a></div>
+</main>
+<nav class="toc-right">
+<div class="t-h">本页目录</div>
+<a class="lv2" href="#341-gdb">34.1 GDB 命令速查</a>
+<a class="lv2" href="#342-elf">34.2 ELF 与保护机制速查</a>
+<a class="lv2" href="#343-pwntools-api">34.3 pwntools API 速查</a>
+<a class="lv2" href="#344-rop-gadget">34.4 ROP gadget 速查</a>
+<a class="lv2" href="#345">34.5 常用系统调用</a>
+<a class="lv2" href="#346-intel">34.6 汇编指令速查（Intel 语法）</a>
+<a class="lv2" href="#347">34.7 命令行与文件约定</a>
+<a class="lv2" href="#_1">本章小结</a>
+<a class="lv2" href="#_2">动手实践</a>
+</nav>
+</div>
+</div>
+
+<div id="searchPanel"></div>
+<script>window.__SEARCH_INDEX__ = "../search-index.json";</script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

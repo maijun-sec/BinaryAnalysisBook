@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 7 章 第一次动手分析 | 二进制程序分析与 Pwn 入门</title>
+<meta name="description" content="第 7 章 第一次动手分析 本章目标 读完本章，你能对一个陌生的二进制文件独立走完&quot;静态分析 + 动态确认&quot;的完整流程，并算出栈上偏移量。 用 file、checksec、readelf、objdump、nm、strings 快速摸清一个程序 用 gdb 单步执行并观察栈内存 从反汇编反推出源码逻辑 指出漏洞位置，并用">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="btn menu-btn" id="menuBtn" title="目录">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">BP</span><span>二进制程序分析与 Pwn 入门</span></a>
+  <span class="spacer"></span>
+  <div class="searchbox">
+    <input id="searchInput" type="search" placeholder="搜索全书内容…" autocomplete="off">
+    <kbd>Ctrl K</kbd>
+  </div>
+  <a class="btn" href="../figures.html">图示</a>
+  <button class="btn" id="themeBtn" title="切换主题">☾</button>
+</header>
+
+<aside class="sidebar">
+<div class="side-part">开始之前</div>
+<a class="side-link" href="../part0-start/ch00-如何使用这本书.html"><span class="num">00</span>第 0 章 如何使用这本书</a>
+<div class="side-part">第一部分 二进制分析基础</div>
+<a class="side-link" href="ch01-认识二进制程序.html"><span class="num">01</span>第 1 章 认识二进制程序</a>
+<a class="side-link" href="ch02-ELF文件格式.html"><span class="num">02</span>第 2 章 ELF 文件格式</a>
+<a class="side-link" href="ch03-二进制如何被加载.html"><span class="num">03</span>第 3 章 二进制是如何被加载的</a>
+<a class="side-link" href="ch04-x86-64汇编入门.html"><span class="num">04</span>第 4 章 x86-64 汇编入门</a>
+<a class="side-link" href="ch05-栈与栈帧.html"><span class="num">05</span>第 5 章 栈与栈帧</a>
+<a class="side-link" href="ch06-安全编译选项.html"><span class="num">06</span>第 6 章 安全编译选项</a>
+<a class="side-link active" href="ch07-第一次动手分析.html"><span class="num">07</span>第 7 章 第一次动手分析</a>
+<div class="side-part">第二部分 二进制漏洞介绍</div>
+<a class="side-link" href="../part2-vulns/ch08-内存布局与内存安全.html"><span class="num">08</span>第 8 章 内存布局与内存安全</a>
+<a class="side-link" href="../part2-vulns/ch09-栈溢出.html"><span class="num">09</span>第 9 章 栈缓冲区溢出</a>
+<a class="side-link" href="../part2-vulns/ch10-堆漏洞.html"><span class="num">10</span>第 10 章 堆漏洞</a>
+<a class="side-link" href="../part2-vulns/ch11-整数溢出与回绕.html"><span class="num">11</span>第 11 章 整数溢出与回绕</a>
+<a class="side-link" href="../part2-vulns/ch12-指针与生命周期问题.html"><span class="num">12</span>第 12 章 指针与对象生命周期</a>
+<a class="side-link" href="../part2-vulns/ch13-越界访问与off-by-one.html"><span class="num">13</span>第 13 章 越界访问与 off-by-one</a>
+<a class="side-link" href="../part2-vulns/ch14-格式化字符串漏洞.html"><span class="num">14</span>第 14 章 格式化字符串漏洞</a>
+<a class="side-link" href="../part2-vulns/ch15-信息泄露.html"><span class="num">15</span>第 15 章 信息泄露</a>
+<a class="side-link" href="../part2-vulns/ch16-其他逻辑类漏洞.html"><span class="num">16</span>第 16 章 其他逻辑类漏洞</a>
+<div class="side-part">第三部分 漏洞利用</div>
+<a class="side-link" href="../part3-exploit/ch17-漏洞利用原理.html"><span class="num">17</span>第 17 章 漏洞利用的原理</a>
+<a class="side-link" href="../part3-exploit/ch18-ROP基础.html"><span class="num">18</span>第 18 章 ROP 基础</a>
+<a class="side-link" href="../part3-exploit/ch19-ret2libc与libc泄露.html"><span class="num">19</span>第 19 章 ret2libc 与 libc 泄露</a>
+<a class="side-link" href="../part3-exploit/ch20-GOT-PLT与ret2plt.html"><span class="num">20</span>第 20 章 GOT/PLT 与 ret2plt</a>
+<a class="side-link" href="../part3-exploit/ch21-格式化字符串漏洞利用.html"><span class="num">21</span>第 21 章 格式化字符串漏洞的利用</a>
+<a class="side-link" href="../part3-exploit/ch22-堆利用入门.html"><span class="num">22</span>第 22 章 堆利用入门</a>
+<a class="side-link" href="../part3-exploit/ch23-绕过保护.html"><span class="num">23</span>第 23 章 绕过保护机制</a>
+<a class="side-link" href="../part3-exploit/ch24-SROP与高级技巧.html"><span class="num">24</span>第 24 章 SROP 与进阶技巧</a>
+<a class="side-link" href="../part3-exploit/ch25-one_gadget与实战.html"><span class="num">25</span>第 25 章 one_gadget 与完整实战</a>
+<div class="side-part">第四部分 pwn 工具的使用</div>
+<a class="side-link" href="../part4-tools/ch26-静态分析工具.html"><span class="num">26</span>第 26 章 静态分析工具</a>
+<a class="side-link" href="../part4-tools/ch27-动态分析工具.html"><span class="num">27</span>第 27 章 动态分析工具</a>
+<a class="side-link" href="../part4-tools/ch28-Sanitizer与内存检测.html"><span class="num">28</span>第 28 章 Sanitizer 与内存检测</a>
+<a class="side-link" href="../part4-tools/ch29-模糊测试与自动发现.html"><span class="num">29</span>第 29 章 模糊测试与自动发现</a>
+<a class="side-link" href="../part4-tools/ch30-Pwntools使用.html"><span class="num">30</span>第 30 章 pwntools 使用</a>
+<a class="side-link" href="../part4-tools/ch31-环境搭建与工作流.html"><span class="num">31</span>第 31 章 环境搭建与工作流</a>
+<div class="side-part">第五部分 从入门到进阶</div>
+<a class="side-link" href="../part5-roadmap/ch32-学习路线图.html"><span class="num">32</span>第 32 章 学习路线图</a>
+<a class="side-link" href="../part5-roadmap/ch33-CTF解题工作流.html"><span class="num">33</span>第 33 章 CTF 解题工作流</a>
+<a class="side-link" href="../part5-roadmap/ch34-常用速查表.html"><span class="num">34</span>第 34 章 常用速查表</a>
+<a class="side-link" href="../part5-roadmap/ch35-进阶方向与资源.html"><span class="num">35</span>第 35 章 进阶方向与学习资源</a>
+</aside>
+
+<div class="main">
+<div class="page">
+<main class="content">
+<h1 id="7">第 7 章 第一次动手分析</h1>
+<blockquote>
+<p><strong>本章目标</strong></p>
+<p>读完本章，你能对一个陌生的二进制文件独立走完"静态分析 + 动态确认"的完整流程，并算出栈上偏移量。</p>
+<ul>
+<li>用 file、checksec、readelf、objdump、nm、strings 快速摸清一个程序</li>
+<li>用 gdb 单步执行并观察栈内存</li>
+<li>从反汇编反推出源码逻辑</li>
+<li>指出漏洞位置，并用 rbp 偏移算出覆盖返回地址所需的字节数</li>
+</ul>
+</blockquote>
+<h2 id="71-bug">7.1 准备一个有明显 bug 的程序</h2>
+<p>本章的分析对象如下：</p>
+<div class="codehilite"><pre><span></span><code><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdio.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;unistd.h&gt;</span>
+
+<span class="cp">#define BUF_SIZE 64</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kt">char</span><span class="w"> </span><span class="n">buf</span><span class="p">[</span><span class="n">BUF_SIZE</span><span class="p">];</span><span class="w">   </span><span class="cm">/* 局部数组，64 字节 */</span>
+<span class="w">    </span><span class="kt">int</span><span class="w">  </span><span class="n">n</span><span class="p">;</span>
+
+<span class="w">    </span><span class="n">puts</span><span class="p">(</span><span class="s">"vuln_lab: input your name"</span><span class="p">);</span>
+<span class="w">    </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">read</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="mi">200</span><span class="p">);</span><span class="w"> </span><span class="cm">/* 漏洞：最多读 200 字节，但 buf 只有 64 字节 */</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">puts</span><span class="p">(</span><span class="s">"read error"</span><span class="p">);</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="n">buf</span><span class="p">[</span><span class="n">n</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sc">'\0'</span><span class="p">;</span><span class="w">   </span><span class="cm">/* 去掉末尾换行 */</span>
+<span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"you said: %s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>编译：</p>
+<div class="codehilite"><pre><span></span><code>gcc<span class="w"> </span>-O0<span class="w"> </span>-g<span class="w"> </span>-no-pie<span class="w"> </span>-fno-omit-frame-pointer<span class="w"> </span>-o<span class="w"> </span>vuln_lab<span class="w"> </span>vuln.c
+</code></pre></div>
+
+<p>这里刻意用 <code>-O0</code>、<code>-no-pie</code>、不省略帧指针，让偏移稳定、便于逐步对照。真实目标通常是相反的配置，需要自己做这些适配。</p>
+<blockquote class="callout-tip">
+<p><strong>要点</strong></p>
+<ul>
+<li>漏洞类型是<strong>栈缓冲区溢出</strong>：<code>read</code> 的长度（200）超过了 <code>buf</code> 的容量（64）。</li>
+<li>溢出目标是 <code>main</code> 自己的栈帧：<code>.bss</code> 不受影响，<code>main</code> 的返回地址被覆盖。</li>
+</ul>
+</blockquote>
+<h2 id="72-file-checksec">7.2 第一步：file 与 checksec</h2>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>file<span class="w"> </span>vuln_lab
+vuln_lab:<span class="w"> </span>ELF<span class="w"> </span><span class="m">64</span>-bit<span class="w"> </span>LSB<span class="w"> </span>pie<span class="w"> </span>executable,<span class="w"> </span>x86-64,<span class="w"> </span>version<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="o">(</span>SYSV<span class="o">)</span>,<span class="w"> </span>dynamically<span class="w"> </span>linked,<span class="w"> </span>interpreter<span class="w"> </span>/lib64/ld-linux-x86-64.so.2,<span class="w"> </span>BuildID<span class="o">[</span>sha1<span class="o">]=</span>...,<span class="w"> </span><span class="k">for</span><span class="w"> </span>GNU/Linux<span class="w"> </span><span class="m">3</span>.2.0,<span class="w"> </span>not<span class="w"> </span>stripped
+</code></pre></div>
+
+<p><code>file</code> 一行给出五个信息：ELF 64 位、LSB（小端）、x86-64、动态链接、解释器路径、是否 stripped。</p>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>checksec<span class="w"> </span>--file<span class="o">=</span>./vuln_lab
+RELRO<span class="w">   </span>STACK<span class="w"> </span>CANARY<span class="w">  </span>NX<span class="w">  </span>PIE<span class="w">  </span>RPATH<span class="w">   </span>RUNPATH<span class="w">  </span>FORTIFIED
+Partial<span class="w"> </span>Canary<span class="w"> </span>found<span class="w">   </span>NX<span class="w">  </span>No<span class="w"> </span>PIE<span class="w">  </span>no<span class="w">    </span>no<span class="w">       </span>no
+</code></pre></div>
+
+<p>读法：RELRO 是 Partial（部分重定位表只读）、有栈保护 canary、NX 开启、不是 PIE、无 RPATH/RUNPATH、未启用 FORTIFY。</p>
+<p>这两个命令只回答"文件是什么"，不回答"程序做了什么"。真正要理解行为，还得往下看反汇编。它们的另一个作用是给出第一印象：有没有栈保护决定了你能不能简单地覆盖返回地址，NX 决定了你是不是必须走 ROP。</p>
+<blockquote class="callout-note">
+<p><strong>注意</strong></p>
+<p><code>file</code> 的输出里出现了 "pie executable" 字样，而 <code>checksec</code> 说 "No PIE"，两者看起来矛盾。原因是 <code>file</code> 依据的是二进制里是否含有动态链接相关结构做出的粗略判断；而 <code>checksec</code> 判断 PIE 的可靠依据是 ELF 头的 <code>e_type</code>：ET_EXEC 是固定地址，ET_DYN 才是位置无关。判断 PIE 请以 <code>readelf -h</code> 的 <code>Type</code> 字段为准。</p>
+<p><strong>要点</strong></p>
+<p>做题时先看 checksec，它直接决定了后面用什么思路：</p>
+<ul>
+<li>有 Canary：不能盲改返回地址，要考虑泄露或精确控制溢出长度。</li>
+<li>无 PIE / 无 Canary：经典栈溢出直接可用。</li>
+<li>Full RELRO：GOT 覆写不可行。</li>
+<li>NX 开启：需要 ROP。</li>
+</ul>
+</blockquote>
+<h2 id="73-readelf">7.3 第二步：readelf 看结构</h2>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>readelf<span class="w"> </span>-hW<span class="w"> </span>vuln_lab
+ELF<span class="w"> </span>Header:
+<span class="w">  </span>Magic:<span class="w">   </span>7f<span class="w"> </span><span class="m">45</span><span class="w"> </span>4c<span class="w"> </span><span class="m">46</span><span class="w"> </span><span class="m">02</span><span class="w"> </span><span class="m">01</span><span class="w"> </span><span class="m">01</span><span class="w"> </span><span class="m">00</span><span class="w"> </span><span class="m">00</span><span class="w"> </span><span class="m">00</span><span class="w"> </span><span class="m">00</span><span class="w"> </span><span class="m">00</span><span class="w"> </span><span class="m">00</span><span class="w"> </span><span class="m">00</span><span class="w"> </span><span class="m">00</span><span class="w"> </span><span class="m">00</span>
+<span class="w">  </span>Class:<span class="w">                             </span>ELF64
+<span class="w">  </span>Data:<span class="w">                              </span><span class="m">2</span><span class="err">'</span>s<span class="w"> </span>complement,<span class="w"> </span>little<span class="w"> </span>endian
+<span class="w">  </span>OS/ABI:<span class="w">                            </span>UNIX<span class="w"> </span>-<span class="w"> </span>System<span class="w"> </span>V
+<span class="w">  </span>Type:<span class="w">                              </span>EXEC<span class="w"> </span><span class="o">(</span>Executable<span class="w"> </span>file<span class="o">)</span>
+<span class="w">  </span>Machine:<span class="w">                           </span>Advanced<span class="w"> </span>Micro<span class="w"> </span>Devices<span class="w"> </span>X86-64
+<span class="w">  </span>Version:<span class="w">                           </span>0x1
+<span class="w">  </span>Entry<span class="w"> </span>point<span class="w"> </span>address:<span class="w">               </span>0x4010a0
+<span class="w">  </span>Start<span class="w"> </span>of<span class="w"> </span>program<span class="w"> </span>headers:<span class="w">          </span><span class="m">64</span><span class="w"> </span><span class="o">(</span>bytes<span class="w"> </span>into<span class="w"> </span>file<span class="o">)</span>
+<span class="w">  </span>Start<span class="w"> </span>of<span class="w"> </span>section<span class="w"> </span>headers:<span class="w">          </span><span class="m">10688</span><span class="w"> </span><span class="o">(</span>bytes<span class="w"> </span>into<span class="w"> </span>file<span class="o">)</span>
+<span class="w">  </span>Flags:<span class="w">                             </span>0x0
+<span class="w">  </span>Size<span class="w"> </span>of<span class="w"> </span>this<span class="w"> </span>header:<span class="w">               </span><span class="m">64</span><span class="w"> </span><span class="o">(</span>bytes<span class="o">)</span>
+<span class="w">  </span>Size<span class="w"> </span>of<span class="w"> </span>program<span class="w"> </span>headers:<span class="w">           </span><span class="m">56</span><span class="w"> </span><span class="o">(</span>bytes<span class="o">)</span>
+<span class="w">  </span>Number<span class="w"> </span>of<span class="w"> </span>program<span class="w"> </span>headers:<span class="w">         </span><span class="m">13</span>
+<span class="w">  </span>Size<span class="w"> </span>of<span class="w"> </span>section<span class="w"> </span>headers:<span class="w">           </span><span class="m">64</span><span class="w"> </span><span class="o">(</span>bytes<span class="o">)</span>
+<span class="w">  </span>Number<span class="w"> </span>of<span class="w"> </span>section<span class="w"> </span>headers:<span class="w">         </span><span class="m">30</span>
+<span class="w">  </span>Section<span class="w"> </span>header<span class="w"> </span>string<span class="w"> </span>table<span class="w"> </span>index:<span class="w"> </span><span class="m">29</span>
+</code></pre></div>
+
+<p><code>Type: EXEC</code> 确认了这是非 PIE 程序（ET_DYN 才是 PIE），入口 <code>_start</code> 在 <code>0x4010a0</code>。</p>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>readelf<span class="w"> </span>-SW<span class="w"> </span>vuln_lab<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-E<span class="w"> </span><span class="s2">"Name|\.plt|\.text|\.rodata|\.init_array|\.dynamic|\.got|\.data|\.bss"</span>
+<span class="w">  </span><span class="o">[</span>Nr<span class="o">]</span><span class="w"> </span>Name<span class="w">              </span>Type<span class="w">            </span>Address<span class="w">          </span>Off<span class="w">    </span>Size<span class="w">   </span>ES<span class="w"> </span>Flg<span class="w"> </span>Lk<span class="w"> </span>Inf<span class="w"> </span>Al
+<span class="w">  </span><span class="o">[</span><span class="m">12</span><span class="o">]</span><span class="w"> </span>.plt<span class="w">              </span>PROGBITS<span class="w">        </span><span class="m">0000000000401060</span><span class="w"> </span><span class="m">001060</span><span class="w"> </span><span class="m">000040</span><span class="w"> </span><span class="m">00</span><span class="w">  </span>AX<span class="w">  </span><span class="m">0</span><span class="w">   </span><span class="m">0</span><span class="w"> </span><span class="m">16</span>
+<span class="w">  </span><span class="o">[</span><span class="m">13</span><span class="o">]</span><span class="w"> </span>.text<span class="w">             </span>PROGBITS<span class="w">        </span>00000000004010a0<span class="w"> </span>0010a0<span class="w"> </span><span class="m">000110</span><span class="w"> </span><span class="m">00</span><span class="w">  </span>AX<span class="w">  </span><span class="m">0</span><span class="w">   </span><span class="m">0</span><span class="w"> </span><span class="m">16</span>
+<span class="w">  </span><span class="o">[</span><span class="m">15</span><span class="o">]</span><span class="w"> </span>.rodata<span class="w">           </span>PROGBITS<span class="w">        </span><span class="m">0000000000402000</span><span class="w"> </span><span class="m">002000</span><span class="w"> </span><span class="m">000034</span><span class="w"> </span><span class="m">00</span><span class="w">   </span>A<span class="w">  </span><span class="m">0</span><span class="w">   </span><span class="m">0</span><span class="w">  </span><span class="m">4</span>
+<span class="w">  </span><span class="o">[</span><span class="m">17</span><span class="o">]</span><span class="w"> </span>.init_array<span class="w">       </span>INIT_ARRAY<span class="w">      </span><span class="m">0000000000404000</span><span class="w"> </span><span class="m">004000</span><span class="w"> </span><span class="m">000008</span><span class="w"> </span><span class="m">00</span><span class="w">  </span>WA<span class="w">  </span><span class="m">0</span><span class="w">   </span><span class="m">0</span><span class="w">  </span><span class="m">8</span>
+<span class="w">  </span><span class="o">[</span><span class="m">19</span><span class="o">]</span><span class="w"> </span>.dynamic<span class="w">          </span>DYNAMIC<span class="w">         </span><span class="m">0000000000404010</span><span class="w"> </span><span class="m">004010</span><span class="w"> </span>0000c0<span class="w"> </span><span class="m">10</span><span class="w">  </span>WA<span class="w">  </span><span class="m">2</span><span class="w">   </span><span class="m">0</span><span class="w">  </span><span class="m">8</span>
+<span class="w">  </span><span class="o">[</span><span class="m">20</span><span class="o">]</span><span class="w"> </span>.got.plt<span class="w">          </span>PROGBITS<span class="w">        </span>00000000004040e0<span class="w"> </span>0040e0<span class="w"> </span><span class="m">000020</span><span class="w"> </span><span class="m">00</span><span class="w">  </span>WA<span class="w">  </span><span class="m">0</span><span class="w">   </span><span class="m">0</span><span class="w">  </span><span class="m">8</span>
+<span class="w">  </span><span class="o">[</span><span class="m">21</span><span class="o">]</span><span class="w"> </span>.got<span class="w">              </span>PROGBITS<span class="w">        </span><span class="m">0000000000404100</span><span class="w"> </span><span class="m">004100</span><span class="w"> </span><span class="m">000040</span><span class="w"> </span><span class="m">00</span><span class="w">  </span>WA<span class="w">  </span><span class="m">0</span><span class="w">   </span><span class="m">0</span><span class="w">  </span><span class="m">8</span>
+<span class="w">  </span><span class="o">[</span><span class="m">22</span><span class="o">]</span><span class="w"> </span>.data<span class="w">             </span>PROGBITS<span class="w">        </span><span class="m">0000000000404140</span><span class="w"> </span><span class="m">004140</span><span class="w"> </span><span class="m">000010</span><span class="w"> </span><span class="m">00</span><span class="w">  </span>WA<span class="w">  </span><span class="m">0</span><span class="w">   </span><span class="m">0</span><span class="w">  </span><span class="m">8</span>
+<span class="w">  </span><span class="o">[</span><span class="m">23</span><span class="o">]</span><span class="w"> </span>.bss<span class="w">              </span>NOBITS<span class="w">          </span><span class="m">0000000000404150</span><span class="w"> </span><span class="m">004150</span><span class="w"> </span><span class="m">000010</span><span class="w"> </span><span class="m">00</span><span class="w">  </span>WA<span class="w">  </span><span class="m">0</span><span class="w">   </span><span class="m">0</span><span class="w">  </span><span class="m">8</span>
+</code></pre></div>
+
+<p>看节表要能回答三个问题：代码段在哪（<code>0x4010a0</code>）、哪些段可写（<code>.data</code>、<code>.bss</code>、<code>.got.plt</code>、<code>.got</code>）、字符串常量在哪（<code>.rodata</code> 的 <code>0x402000</code>）。</p>
+<p>ELF 头里值得记住的是这几个字段：<code>e_type</code> 决定文件类型，<code>e_entry</code> 是入口地址，<code>e_phoff</code> 和 <code>e_shoff</code> 指向两张表的位置，<code>e_shnum</code> 和 <code>e_shstrndx</code> 描述节的数量与名字表下标。<code>e_entry</code> 是虚拟地址而非文件偏移，这一点在后面换算实际地址时经常被搞混。</p>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>readelf<span class="w"> </span>-lW<span class="w"> </span>vuln_lab<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-A1<span class="w"> </span>-E<span class="w"> </span><span class="s2">"LOAD|INTERP|DYNAMIC|GNU_STACK|GNU_RELRO"</span>
+</code></pre></div>
+
+<p>输出里要重点确认两件事：GNU_STACK 的 Flags 只有 <code>RW</code>（栈不可执行，即 NX 生效），GNU_RELRO 区间存在（说明至少是 Partial RELRO）。</p>
+<p><code>readelf -r</code> 看重定位，确认 GOT 里有哪些库函数：</p>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>readelf<span class="w"> </span>-rW<span class="w"> </span>vuln_lab<span class="w"> </span><span class="p">|</span><span class="w"> </span>head<span class="w"> </span>-20
+Relocation<span class="w"> </span>section<span class="w"> </span><span class="s1">'.rela.dyn'</span><span class="w"> </span>at<span class="w"> </span>offset<span class="w"> </span>0x21a8<span class="w"> </span>contains<span class="w"> </span><span class="m">7</span><span class="w"> </span>entries:
+<span class="w">    </span>Offset<span class="w">             </span>Info<span class="w">             </span>Type<span class="w">               </span>Symbol<span class="s1">'s Value  Symbol'</span>s<span class="w"> </span>Name<span class="w"> </span>+<span class="w"> </span>Addend
+00000000004040e8<span class="w">  </span><span class="m">0000000000000001</span><span class="w"> </span>R_X86_64_GLOB_DAT<span class="w"> </span><span class="m">0000000000000000</span><span class="w"> </span>stdout@GLIBC_2.2.5<span class="w"> </span>+<span class="w"> </span><span class="m">0</span>
+<span class="m">0000000000404108</span><span class="w">  </span><span class="m">0000000000000001</span><span class="w"> </span>R_X86_64_GLOB_DAT<span class="w"> </span><span class="m">0000000000000000</span><span class="w"> </span>puts@GLIBC_2.2.5<span class="w"> </span>+<span class="w"> </span><span class="m">0</span>
+<span class="m">0000000000404110</span><span class="w">  </span><span class="m">0000000000000001</span><span class="w"> </span>R_X86_64_GLOB_DAT<span class="w"> </span><span class="m">0000000000000000</span><span class="w"> </span>__libc_start_main@GLIBC_2.34<span class="w"> </span>+<span class="w"> </span><span class="m">0</span>
+...
+</code></pre></div>
+
+<p><strong>读到这里已经能猜出程序用了哪些库函数</strong>：<code>puts</code>、<code>read</code>、<code>printf</code>。</p>
+<h2 id="74-objdump">7.4 第三步：objdump 看代码</h2>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>objdump<span class="w"> </span>-d<span class="w"> </span>-M<span class="w"> </span>intel<span class="w"> </span>vuln_lab<span class="w"> </span><span class="p">|</span><span class="w"> </span>sed<span class="w"> </span>-n<span class="w"> </span><span class="s1">'/&lt;main&gt;:/,/^$/p'</span>
+</code></pre></div>
+
+<p>输出如下（下面省略了编译器生成的部分冗余指令，地址与偏移彼此自洽）：</p>
+<div class="codehilite"><pre><span></span><code>0000000000401109 &lt;main&gt;:
+  401109:   push   rbp
+  40110a:   mov    rbp,rsp
+  40110d:   sub    rsp,0x50
+  401111:   mov    rax,QWORD PTR [rip+0x3040]        # 404158 &lt;stdout@GLIBC-2.2.5&gt;
+  401118:   mov    QWORD PTR [rbp-0x8],rax
+  40111c:   lea    rax,[rip+0xedd]                 # 402000 &lt;.rodata&gt;
+  401123:   mov    rdi,rax
+  401126:   call   401070 &lt;puts@plt&gt;
+  40112b:   mov    DWORD PTR [rbp-0x4],0xc8          # 200
+  401132:   mov    rax,QWORD PTR [rbp-0x8]
+  401136:   mov    rdx,rax
+  401139:   mov    esi,0xc8                          # 200
+  40113e:   xor    edi,edi                          # fd = 0
+  401140:   lea    rax,[rbp-0x40]                   # buf 的起始地址
+  401144:   mov    rdi,rax
+  401147:   call   401080 &lt;read@plt&gt;
+  40114c:   test   eax,eax
+  40114e:   jle    401196 &lt;main+0x8d&gt;
+  401154:   mov    eax,DWORD PTR [rbp-0x4]
+  40115a:   cdqe
+  40115c:   mov    eax,DWORD PTR [rbp-0x4]
+  401162:   sub    eax,0x1
+  401165:   mov    DWORD PTR [rbp-0x8],eax
+  40116b:   mov    eax,DWORD PTR [rbp-0x8]
+  401171:   mov    BYTE PTR [rbp-0x40],0x0
+  401178:   lea    rdi,[rip+0xea7]                 # 402026 &lt;.rodata&gt;
+  40117f:   mov    esi,DWORD PTR [rbp-0x8]
+  401185:   mov    eax,0x0
+  40118a:   call   401090 &lt;printf@plt&gt;
+  40118f:   mov    eax,0x0
+  401194:   leave
+  401195:   ret
+  401196:   lea    rdi,[rip+0xe7e]                 # 40201b &lt;.rodata&gt;
+  40119d:   call   401070 &lt;puts@plt&gt;
+  4011a2:   mov    eax,0x1
+  4011a7:   leave
+  4011a8:   ret
+</code></pre></div>
+
+<p>从这段反汇编能直接读出：</p>
+<ul>
+<li><code>sub rsp, 0x50</code>：栈帧预留 0x50 字节。</li>
+<li><code>lea rax, [rbp-0x40]</code>：<code>buf</code> 的起始地址是 <code>rbp - 0x40</code>，即 64 字节。</li>
+<li><code>mov esi, 0xc8</code>：<code>read</code> 的第三个参数 length 是 0xc8 = 200。</li>
+<li><code>xor edi, edi</code>：<code>read</code> 的第一个参数 fd 是 0（标准输入）。</li>
+<li><code>call read@plt</code>：调用 read。</li>
+</ul>
+<p><strong>漏洞就在这里</strong>：写入长度 200 字节，目标缓冲区只有 <code>0x40</code> = 64 字节。</p>
+<blockquote class="callout-tip">
+<p><strong>要点</strong></p>
+<p>RIP 相对寻址的 <code>[rip+0x3040]</code> 这种形式看起来抽象，其实只是"相对下一条指令的偏移"。objdump 在注释里已经替你算好了目标地址，直接看注释即可。</p>
+</blockquote>
+<h2 id="75-nm-strings">7.5 第四步：nm 与 strings</h2>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>nm<span class="w"> </span>vuln_lab<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-E<span class="w"> </span><span class="s2">"main|read|puts|printf"</span>
+<span class="m">0000000000401109</span><span class="w"> </span>T<span class="w"> </span>main
+<span class="m">0000000000401070</span><span class="w"> </span>T<span class="w"> </span>puts@plt
+<span class="m">0000000000401080</span><span class="w"> </span>T<span class="w"> </span>read@plt
+<span class="m">0000000000401090</span><span class="w"> </span>T<span class="w"> </span>printf@plt
+<span class="w">                 </span>U<span class="w"> </span>printf@GLIBC_2.2.5
+<span class="w">                 </span>U<span class="w"> </span>puts@GLIBC_2.2.5
+<span class="w">                 </span>U<span class="w"> </span>read@GLIBC_2.2.5
+</code></pre></div>
+
+<p><code>nm</code> 列出符号及其属性：<code>T</code> 表示代码段里的全局符号，<code>U</code> 表示未定义（来自动态库）。地址和 objdump 里的完全对应，可以互相印证。</p>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>strings<span class="w"> </span>-n<span class="w"> </span><span class="m">6</span><span class="w"> </span>vuln_lab<span class="w"> </span><span class="p">|</span><span class="w"> </span>head<span class="w"> </span>-10
+vuln_lab:<span class="w"> </span>input<span class="w"> </span>your<span class="w"> </span>name
+<span class="nb">read</span><span class="w"> </span>error
+you<span class="w"> </span>said:<span class="w"> </span>%s
+GCC:<span class="w"> </span><span class="o">(</span>Debian<span class="w"> </span><span class="m">12</span>.2.0-14<span class="o">)</span><span class="w"> </span><span class="m">12</span>.2.0
+</code></pre></div>
+
+<p><code>strings</code> 默认只显示长度不小于 4 的可打印字符序列（<code>-n</code> 可以调这个阈值）。格式串 <code>you said: %s</code> 直接暴露了程序会打印用户输入；<code>GCC: (Debian 12.2.0-14) 12.2.0</code> 则告诉你编译器版本，而不同 gcc 版本生成的代码布局会有差异。</p>
+<p><code>nm</code> 的输出格式也值得认一下：<code>T</code> 是代码段里的全局符号，<code>t</code> 是局部符号，<code>U</code> 是未定义符号（要靠动态链接器解析），<code>D</code>/<code>B</code> 是数据段里的符号。带 <code>@plt</code> 后缀的是 PLT 桩，带 <code>@GLIBC_2.x</code> 后缀的是来自 glibc 的动态符号。看到 <code>U</code> 就能确认这个函数不在本程序里，得去库里找。</p>
+<h2 id="76-gdb">7.6 第五步：gdb 动态确认</h2>
+<div class="codehilite"><pre><span></span><code>$ gdb -q ./vuln_lab
+(gdb) set disassembly-flavor intel
+(gdb) disas main
+Dump of assembler code for function main:
+   0x0000000000401109 &lt;+0&gt;: push   rbp
+   0x000000000040110a &lt;+1&gt;: mov    rbp,rsp
+   0x000000000040110d &lt;+4&gt;: sub    rsp,0x50
+   0x0000000000401111 &lt;+8&gt;: mov    rax,QWORD PTR [rip+0x3040]
+   ...
+(gdb) b *main
+Breakpoint 1 at 0x401109
+(gdb) run
+Breakpoint 1, 0x0000000000401109 in main () at vuln.c:12
+(gdb) info registers rbp rsp
+rbp            0x7fffffffe0d8        0x7fffffffe0d8
+rsp            0x7fffffffe080        0x7fffffffe080
+(gdb) x/20gx $rbp-0x40
+0x7fffffffe098: 0x0000000000000000  0x0000000000000000
+0x7fffffffe0a8: 0x0000000000000000  0x0000000000000000
+0x7fffffffe0b8: 0x0000000000000000  0x0000000000000000
+0x7fffffffe0c8: 0x0000000000000000  0x0000000000000000
+0x7fffffffe0d8: 0x00007fffffffe0d8  0x0000000000401109
+0x7fffffffe0e8: 0x0000000000000000  0x0000000000000000
+0x7fffffffe0f8: 0x0000000000000000  0x0000000000000000
+0x7fffffffe108: 0x0000000000000000  0x0000000000000000
+0x7fffffffe118: 0x0000000000000000  0x0000000000000000
+0x7fffffffe128: 0x0000000000000000  0x0000000000000000
+(gdb) x/1gx $rbp+0x8
+0x7fffffffe0e0: 0x00007ffff7e0d5a3
+(gdb) vmmap
+Start   End             Perm  Size  Offset
+0x400000 0x401000     r--p  1000  0x00000000
+0x401000 0x402000     r-xp  1000  0x00001000
+0x402000 0x403000     r--p  1000  0x00002000
+0x403000 0x404000     r--p  1000  0x00000000
+0x404000 0x405000     rw-p  1000  0x00003000
+0x7ffffffdd000 0x7fffffffe000  r--p  1000  0x00000000
+0x7fffffffe000 0x800000000000  rw-p  7ffff7  0x00000000
+0x7ffff7fbf000 0x7ffff7fc1000  r--p  2000  0x00000000
+0x7ffff7fc1000 0x7ffff7fe1000  r-xp  20000 0x00000000
+0x7ffff7fe1000 0x7ffff7ff4000  r--p  13000 0x00020000
+0x7ffff7ff4000 0x7ffff7ff7000  rw-p  3000  0x00033000
+</code></pre></div>
+
+<p>几点观察：</p>
+<ul>
+<li><code>x/20gx $rbp-0x40</code> 显示 20 个 quadword（共 160 字节）。前 64 字节（8 个 quadword）是 <code>buf</code>，此刻全是 0；紧接其后的 <code>0x7fffffffe0d8</code> 处是<strong>保存的 rbp</strong>。</li>
+<li><code>$rbp+0x8</code> 处此刻是 <code>0x7ffff7e0d5a3</code>，一个 libc 里的地址——这是 <code>main</code> 返回后要跳回去的地方，说明 <code>main</code> 是被 <code>__libc_start_call_main</code> 调用的。</li>
+<li><code>vmmap</code> 显示了整个进程的内存分区：可执行段 <code>r-xp</code>、只读段 <code>r--p</code>、可写数据段 <code>rw-p</code>，以及栈区域和 libc 映射区（地址以 <code>0x7ffff7...</code> 开头）。<code>vmmap</code> 是 pwndbg 插件提供的命令，原生 GDB 用 <code>info proc mappings</code> 能看到同样的分区。</li>
+<li>非 PIE 的好处在这里体现得最直接：程序自身地址固定在 <code>0x400000</code>，只有栈和 libc 仍然随机。</li>
+</ul>
+<p>把上面的输出和第 3 章的布局图对一遍：静态分析给出的节地址（如 <code>.text</code> 在 <code>0x4010a0</code>、<code>.rodata</code> 在 <code>0x402000</code>）正好落在 <code>vmmap</code> 显示的可读可执行区间里，<code>0x404000</code> 之后是可读写的数据区。这种"静态布局 + 运行时布局"的对齐，是把反汇编和内存真正联系起来的必经一步。</p>
+<p><img alt="进程虚拟地址空间布局" src="../images/03-process-memory-layout.svg" /></p>
+<p><strong>图 7-1 进程虚拟地址空间的五个区域，vmmap 的输出是它的运行时版本</strong></p>
+<p>现在把断点挪到 <code>call read@plt</code> 之后，看真实的返回地址：</p>
+<div class="codehilite"><pre><span></span><code>(gdb) b *0x40114c
+Breakpoint 2 at 0x40114c
+(gdb) continue
+Breakpoint 2, 0x000000000040114c in main () at vuln.c:14
+(gdb) x/1gx $rbp+0x8
+0x7fffffffe0e0: 0x000000000040114c
+(gdb) x/8gx $rbp-0x40
+0x7fffffffe098: 0x0000000000000000  0x0000000000000000
+0x7fffffffe0a8: 0x0000000000000000  0x0000000000000000
+0x7fffffffe0b8: 0x0000000000000000  0x0000000000000000
+0x7fffffffe0c8: 0x0000000000000000  0x0000000000000000
+0x7fffffffe0d8: 0x00007fffffffe0d8  0x0000000000401109
+0x7fffffffe0e8: 0x0000000000000000  0x0000000000000000
+0x7fffffffe0f8: 0x0000000000000000  0x0000000000000000
+0x7fffffffe108: 0x0000000000000000  0x0000000000000000
+</code></pre></div>
+
+<p>返回地址正是 <code>0x40114c</code>，也就是 <code>call read@plt</code> 的下一条指令地址。</p>
+<h2 id="77">7.7 反推源码逻辑</h2>
+<p>把静态信息合起来：</p>
+<ol>
+<li><code>puts</code> 打印提示字符串（strings 里的 <code>vuln_lab: input your name</code>）。</li>
+<li><code>read(0, buf, 200)</code> 读取用户输入。</li>
+<li><code>n &lt;= 0</code> 时打印 <code>read error</code> 并返回 1。</li>
+<li>把 <code>buf[n-1]</code> 置 0（去掉换行）。</li>
+<li><code>printf("you said: %s\n", buf)</code> 打印输入。</li>
+<li><code>return 0</code>。</li>
+</ol>
+<p>这就是完整的逻辑。<strong>漏洞点</strong>：第 2 步的长度参数 200 大于缓冲区 64，且中间没有任何边界检查。</p>
+<p>把这一章用到的工具汇总成一张表，它就是初学时最实用的分析清单：</p>
+<table>
+<thead>
+<tr>
+<th>工具</th>
+<th>关键命令</th>
+<th>回答的问题</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>file</td>
+<td><code>file prog</code></td>
+<td>什么文件、什么架构、是否 stripped</td>
+</tr>
+<tr>
+<td>checksec</td>
+<td><code>checksec --file=./prog</code></td>
+<td>哪些防护开着，思路怎么定</td>
+</tr>
+<tr>
+<td>readelf</td>
+<td><code>readelf -hW prog</code></td>
+<td>文件类型、入口地址、两个头表的位置</td>
+</tr>
+<tr>
+<td>readelf</td>
+<td><code>readelf -SW prog</code></td>
+<td>各节的位置、大小、权限</td>
+</tr>
+<tr>
+<td>readelf</td>
+<td><code>readelf -lW prog</code></td>
+<td>段布局、栈是否可执行、RELRO 区间</td>
+</tr>
+<tr>
+<td>readelf</td>
+<td><code>readelf -rW prog</code></td>
+<td>引用了哪些库函数、GOT 在哪</td>
+</tr>
+<tr>
+<td>objdump</td>
+<td><code>objdump -d -M intel prog</code></td>
+<td>机器码对应的反汇编</td>
+</tr>
+<tr>
+<td>nm</td>
+<td><code>nm prog</code></td>
+<td>符号名与地址的对照</td>
+</tr>
+<tr>
+<td>strings</td>
+<td><code>strings -n 6 prog</code></td>
+<td>内嵌字符串、提示信息、编译器版本</td>
+</tr>
+<tr>
+<td>gdb</td>
+<td><code>b *main</code>、<code>x/20gx $rbp-0x40</code></td>
+<td>运行时的真实地址与栈内容</td>
+</tr>
+</tbody>
+</table>
+<p>这十个命令覆盖了本章的全部流程。熟练之后，剩下的工作就是把静态信息和运行时信息对齐。</p>
+<h2 id="78">7.8 偏移量怎么算</h2>
+<p>这是本章最实用的部分。计算"从缓冲区起始地址到返回地址"需要写多少字节：</p>
+<div class="codehilite"><pre><span></span><code>buf 起始地址   = rbp - 0x40
+保存的 rbp    = rbp + 0x00
+返回地址      = rbp + 0x08
+
+从 buf 起始到返回地址的字节数
+  = (rbp + 0x08) - (rbp - 0x40)
+  = 0x08 + 0x40
+  = 0x48
+  = 72 字节
+</code></pre></div>
+
+<p>也就是说，写入 72 个字节会覆盖返回地址的<strong>第一个字节</strong>；要完整覆盖 8 字节的返回地址，需要 72 + 8 = 80 字节。缓冲区只有 64 字节，溢出 8 字节就已经踩到了返回地址。</p>
+<p>用 gdb 可以直接验证这个偏移：</p>
+<div class="codehilite"><pre><span></span><code>(gdb) p/x $rbp-0x40
+$1 = 0x7fffffffe098
+(gdb) p/x $rbp+0x8
+$2 = 0x7fffffffe0e0
+(gdb) p $rbp+8 - ($rbp-0x40)
+$3 = 72
+(gdb) p/x $rbp+0x10
+$4 = 0x7fffffffe0e8
+</code></pre></div>
+
+<p>这个公式可以推广：任何"从某个局部变量到某个关键地址"的距离，都是两个相对同一基址的偏移量相减，再加进两者之间的中间距离。关键地址不一定是返回地址——它可能是 canary、某个局部指针，或者调用者栈帧里的某个参数槽位。</p>
+<p>三点必须记住：</p>
+<ol>
+<li><strong>偏移量是相对于你手上这个二进制的。</strong> 换编译器版本、改优化等级、改源码，偏移都会变。永远在目标文件上重新确认。</li>
+<li><strong>先用 gdb 拿到真实的 rbp</strong>，再套用偏移公式。栈地址每次运行都不同。</li>
+<li><strong>canary 的位置也在 rbp 负偏移处</strong>，覆盖返回地址之前必须跨过它。哪一天要真正利用，还需要读出 canary 的值——这属于后续章节的内容。</li>
+</ol>
+<h2 id="_1">本章小结</h2>
+<ul>
+<li>分析流程固定为：file/checksec 摸底 → readelf 看结构 → objdump 看代码 → nm/strings 找线索 → gdb 动态确认。</li>
+<li><code>checksec</code> 决定思路：有 Canary 就不能盲改返回地址，有 Full RELRO 就不能覆写 GOT。</li>
+<li>判断 PIE 要看 <code>readelf -h</code> 的 <code>Type</code>（ET_EXEC 与 ET_DYN），<code>file</code> 的 "pie executable" 字样是粗略启发式。</li>
+<li>从反汇编能直接读出漏洞参数：<code>mov esi, 0xc8</code> 说明 read 的长度是 200，而 <code>lea rax, [rbp-0x40]</code> 说明缓冲区只有 64 字节。</li>
+<li><code>x/20gx $rbp-0x40</code> 看栈内容，<code>x/1gx $rbp+0x8</code> 看返回地址，<code>vmmap</code> 看整个进程的内存分区。</li>
+<li>偏移计算公式：<code>(rbp + 0x08) - (rbp - 0x40) = 0x48 = 72</code> 字节就是从缓冲区起始到返回地址的距离。</li>
+<li>偏移必须在你自己的目标文件上重新测量，不能照抄任何来源。</li>
+</ul>
+<h2 id="_2">动手实践</h2>
+<ol>
+<li>编译本章的示例程序并跑通前四步：</li>
+</ol>
+<p><code>bash
+   cat &gt; vuln.c &lt;&lt;'EOF'
+   #include &lt;stdio.h&gt;
+   #include &lt;unistd.h&gt;
+   #define BUF_SIZE 64
+   int main(void) {
+       char buf[BUF_SIZE];
+       int  n;
+       puts("vuln_lab: input your name");
+       n = read(0, buf, 200);
+       if (n &lt;= 0) { puts("read error"); return 1; }
+       buf[n - 1] = '\0';
+       printf("you said: %s\n", buf);
+       return 0;
+   }
+   EOF
+   gcc -O0 -g -no-pie -fno-omit-frame-pointer -o vuln_lab vuln.c
+   file vuln_lab
+   checksec --file=./vuln_lab
+   readelf -hW vuln_lab | grep -E "Type|Entry"
+   objdump -d -M intel vuln_lab | sed -n '/&lt;main&gt;:/,/ret/p'</code></p>
+<ol start="2">
+<li>用 nm 和 strings 找出程序用到的库函数与提示信息：</li>
+</ol>
+<p><code>bash
+   nm vuln_lab | grep -E " U | T " | head -20
+   strings -n 6 vuln_lab | head -10</code></p>
+<ol start="3">
+<li>在 gdb 里确认帧指针和缓冲区位置：</li>
+</ol>
+<p><code>gdb
+   gdb -q ./vuln_lab
+   (gdb) set disassembly-flavor intel
+   (gdb) b *main
+   (gdb) run
+   (gdb) disas main
+   (gdb) info registers rbp rsp
+   (gdb) x/20gx $rbp-0x40
+   (gdb) x/1gx $rbp+0x8
+   (gdb) vmmap
+   (gdb) p $rbp+8 - ($rbp-0x40)</code></p>
+<ol start="4">
+<li>改变编译选项，观察反汇编与偏移如何变化：</li>
+</ol>
+<p><code>bash
+   gcc -O2 -g -no-pie -o vuln_O2 vuln.c
+   objdump -d -M intel vuln_O2 | sed -n '/&lt;main&gt;:/,/ret/p'
+   gcc -O0 -g -no-pie -fomit-frame-pointer -o vuln_nofp vuln.c
+   objdump -d -M intel vuln_nofp | sed -n '/&lt;main&gt;:/,/ret/p'</code></p>
+<ol start="5">
+<li>自己写一个带不同缓冲区长度和不同参数顺序的版本，重新走一遍流程，把偏移量算出来并用 gdb 验证：</li>
+</ol>
+<p><code>bash
+   cat &gt; vuln2.c &lt;&lt;'EOF'
+   #include &lt;stdio.h&gt;
+   #include &lt;unistd.h&gt;
+   void helper(void) {
+       char data[32];
+       read(0, data, 64);
+       puts(data);
+   }
+   int main(void) { helper(); return 0; }
+   EOF
+   gcc -O0 -g -no-pie -fno-omit-frame-pointer -o vuln2 vuln2.c
+   objdump -d -M intel vuln2 | sed -n '/&lt;helper&gt;:/,/ret/p'</code></p>
+<div class="pager"><a class="prev" href="ch06-安全编译选项.html"><small>上一章</small><b>第 6 章 安全编译选项</b></a><a class="next" href="../part2-vulns/ch08-内存布局与内存安全.html"><small>下一章</small><b>第 8 章 内存布局与内存安全</b></a></div>
+</main>
+<nav class="toc-right">
+<div class="t-h">本页目录</div>
+<a class="lv2" href="#71-bug">7.1 准备一个有明显 bug 的程序</a>
+<a class="lv2" href="#72-file-checksec">7.2 第一步：file 与 checksec</a>
+<a class="lv2" href="#73-readelf">7.3 第二步：readelf 看结构</a>
+<a class="lv2" href="#74-objdump">7.4 第三步：objdump 看代码</a>
+<a class="lv2" href="#75-nm-strings">7.5 第四步：nm 与 strings</a>
+<a class="lv2" href="#76-gdb">7.6 第五步：gdb 动态确认</a>
+<a class="lv2" href="#77">7.7 反推源码逻辑</a>
+<a class="lv2" href="#78">7.8 偏移量怎么算</a>
+<a class="lv2" href="#_1">本章小结</a>
+<a class="lv2" href="#_2">动手实践</a>
+</nav>
+</div>
+</div>
+
+<div id="searchPanel"></div>
+<script>window.__SEARCH_INDEX__ = "../search-index.json";</script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

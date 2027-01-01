@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 12 章 指针与对象生命周期 | 二进制程序分析与 Pwn 入门</title>
+<meta name="description" content="第 12 章 指针与对象生命周期 本章目标 ：给指针的三种状态建立可操作的判别标准，并据此识别 use-after-free、double free、DUP 等生命周期事故。 - 说清有效、悬垂、未初始化三种状态的区别与各自的典型表现。 - 解释空指针解引用为什么会以 SIGSEGV 的形式出现。 - 理解引用计数与智">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="btn menu-btn" id="menuBtn" title="目录">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">BP</span><span>二进制程序分析与 Pwn 入门</span></a>
+  <span class="spacer"></span>
+  <div class="searchbox">
+    <input id="searchInput" type="search" placeholder="搜索全书内容…" autocomplete="off">
+    <kbd>Ctrl K</kbd>
+  </div>
+  <a class="btn" href="../figures.html">图示</a>
+  <button class="btn" id="themeBtn" title="切换主题">☾</button>
+</header>
+
+<aside class="sidebar">
+<div class="side-part">开始之前</div>
+<a class="side-link" href="../part0-start/ch00-如何使用这本书.html"><span class="num">00</span>第 0 章 如何使用这本书</a>
+<div class="side-part">第一部分 二进制分析基础</div>
+<a class="side-link" href="../part1-basics/ch01-认识二进制程序.html"><span class="num">01</span>第 1 章 认识二进制程序</a>
+<a class="side-link" href="../part1-basics/ch02-ELF文件格式.html"><span class="num">02</span>第 2 章 ELF 文件格式</a>
+<a class="side-link" href="../part1-basics/ch03-二进制如何被加载.html"><span class="num">03</span>第 3 章 二进制是如何被加载的</a>
+<a class="side-link" href="../part1-basics/ch04-x86-64汇编入门.html"><span class="num">04</span>第 4 章 x86-64 汇编入门</a>
+<a class="side-link" href="../part1-basics/ch05-栈与栈帧.html"><span class="num">05</span>第 5 章 栈与栈帧</a>
+<a class="side-link" href="../part1-basics/ch06-安全编译选项.html"><span class="num">06</span>第 6 章 安全编译选项</a>
+<a class="side-link" href="../part1-basics/ch07-第一次动手分析.html"><span class="num">07</span>第 7 章 第一次动手分析</a>
+<div class="side-part">第二部分 二进制漏洞介绍</div>
+<a class="side-link" href="ch08-内存布局与内存安全.html"><span class="num">08</span>第 8 章 内存布局与内存安全</a>
+<a class="side-link" href="ch09-栈溢出.html"><span class="num">09</span>第 9 章 栈缓冲区溢出</a>
+<a class="side-link" href="ch10-堆漏洞.html"><span class="num">10</span>第 10 章 堆漏洞</a>
+<a class="side-link" href="ch11-整数溢出与回绕.html"><span class="num">11</span>第 11 章 整数溢出与回绕</a>
+<a class="side-link active" href="ch12-指针与生命周期问题.html"><span class="num">12</span>第 12 章 指针与对象生命周期</a>
+<a class="side-link" href="ch13-越界访问与off-by-one.html"><span class="num">13</span>第 13 章 越界访问与 off-by-one</a>
+<a class="side-link" href="ch14-格式化字符串漏洞.html"><span class="num">14</span>第 14 章 格式化字符串漏洞</a>
+<a class="side-link" href="ch15-信息泄露.html"><span class="num">15</span>第 15 章 信息泄露</a>
+<a class="side-link" href="ch16-其他逻辑类漏洞.html"><span class="num">16</span>第 16 章 其他逻辑类漏洞</a>
+<div class="side-part">第三部分 漏洞利用</div>
+<a class="side-link" href="../part3-exploit/ch17-漏洞利用原理.html"><span class="num">17</span>第 17 章 漏洞利用的原理</a>
+<a class="side-link" href="../part3-exploit/ch18-ROP基础.html"><span class="num">18</span>第 18 章 ROP 基础</a>
+<a class="side-link" href="../part3-exploit/ch19-ret2libc与libc泄露.html"><span class="num">19</span>第 19 章 ret2libc 与 libc 泄露</a>
+<a class="side-link" href="../part3-exploit/ch20-GOT-PLT与ret2plt.html"><span class="num">20</span>第 20 章 GOT/PLT 与 ret2plt</a>
+<a class="side-link" href="../part3-exploit/ch21-格式化字符串漏洞利用.html"><span class="num">21</span>第 21 章 格式化字符串漏洞的利用</a>
+<a class="side-link" href="../part3-exploit/ch22-堆利用入门.html"><span class="num">22</span>第 22 章 堆利用入门</a>
+<a class="side-link" href="../part3-exploit/ch23-绕过保护.html"><span class="num">23</span>第 23 章 绕过保护机制</a>
+<a class="side-link" href="../part3-exploit/ch24-SROP与高级技巧.html"><span class="num">24</span>第 24 章 SROP 与进阶技巧</a>
+<a class="side-link" href="../part3-exploit/ch25-one_gadget与实战.html"><span class="num">25</span>第 25 章 one_gadget 与完整实战</a>
+<div class="side-part">第四部分 pwn 工具的使用</div>
+<a class="side-link" href="../part4-tools/ch26-静态分析工具.html"><span class="num">26</span>第 26 章 静态分析工具</a>
+<a class="side-link" href="../part4-tools/ch27-动态分析工具.html"><span class="num">27</span>第 27 章 动态分析工具</a>
+<a class="side-link" href="../part4-tools/ch28-Sanitizer与内存检测.html"><span class="num">28</span>第 28 章 Sanitizer 与内存检测</a>
+<a class="side-link" href="../part4-tools/ch29-模糊测试与自动发现.html"><span class="num">29</span>第 29 章 模糊测试与自动发现</a>
+<a class="side-link" href="../part4-tools/ch30-Pwntools使用.html"><span class="num">30</span>第 30 章 pwntools 使用</a>
+<a class="side-link" href="../part4-tools/ch31-环境搭建与工作流.html"><span class="num">31</span>第 31 章 环境搭建与工作流</a>
+<div class="side-part">第五部分 从入门到进阶</div>
+<a class="side-link" href="../part5-roadmap/ch32-学习路线图.html"><span class="num">32</span>第 32 章 学习路线图</a>
+<a class="side-link" href="../part5-roadmap/ch33-CTF解题工作流.html"><span class="num">33</span>第 33 章 CTF 解题工作流</a>
+<a class="side-link" href="../part5-roadmap/ch34-常用速查表.html"><span class="num">34</span>第 34 章 常用速查表</a>
+<a class="side-link" href="../part5-roadmap/ch35-进阶方向与资源.html"><span class="num">35</span>第 35 章 进阶方向与学习资源</a>
+</aside>
+
+<div class="main">
+<div class="page">
+<main class="content">
+<h1 id="12">第 12 章 指针与对象生命周期</h1>
+<blockquote>
+<p><strong>本章目标</strong>：给指针的三种状态建立可操作的判别标准，并据此识别 use-after-free、double free、DUP 等生命周期事故。
+- 说清有效、悬垂、未初始化三种状态的区别与各自的典型表现。
+- 解释空指针解引用为什么会以 SIGSEGV 的形式出现。
+- 理解引用计数与智能指针能防住什么、防不住什么。</p>
+</blockquote>
+<h2 id="121">12.1 指针的三种状态</h2>
+<table>
+<thead>
+<tr>
+<th>状态</th>
+<th>含义</th>
+<th>典型成因</th>
+<th>表现</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>有效</td>
+<td>指向一块仍然存活、类型匹配的内存</td>
+<td>正常使用</td>
+<td>正常</td>
+</tr>
+<tr>
+<td>悬垂</td>
+<td>指向已经失效的内存</td>
+<td>free 后未置空、返回局部变量地址、容器删除元素</td>
+<td>读出旧数据或崩溃</td>
+</tr>
+<tr>
+<td>未初始化</td>
+<td>装的是栈上的旧值或随机值</td>
+<td>局部指针未赋初值</td>
+<td>解引用多半崩溃，也可能恰好指向合法地址</td>
+</tr>
+</tbody>
+</table>
+<p>三者的区别在于「失效」和「从未有效」不是一回事。悬垂指针曾经指向合法内存，失效是后来发生的；未初始化指针从一开始就没有指向任何有意义的对象。</p>
+<h2 id="122-use-after-free">12.2 use-after-free：释放后使用</h2>
+<p>use-after-free（UAF）指的是<strong>一块已经归还给分配器的内存仍被继续访问</strong>。它的危险在于释放并没有清空那块内存，而是把它挂进空闲链表，并把用户数据区改写成链表指针。于是同一块地址在两个时刻有两种含义：</p>
+<p><img alt="对象生命周期与三种内存错误" src="../images/13-object-lifecycle.svg" /></p>
+<p><strong>图 12-1 这张图给出三条时间线：UAF 是「释放后仍使用」，double free 是「同一块被释放两次」，DUP 是「同一块被两个指针同时持有」。三条线里被标红的那一步，就是缺陷真正发生的那一步。</strong></p>
+<p>UAF 的四种常见后果：</p>
+<ol>
+<li><strong>读到旧数据</strong>：同一块内存还没被重新分配，读到的是释放前的残留内容，若释放前存过密钥或指针，就构成信息泄露。</li>
+<li><strong>读到别人的对象</strong>：块已被重新分配给别的对象，旧指针读到的是新对象的内容，形成类型混淆（type confusion）。</li>
+<li><strong>写坏别人的对象</strong>：向旧指针写入，实际改的是新对象。</li>
+<li><strong>破坏分配器元数据</strong>：写入的内容落在 chunk 头部上，直接影响后续的分配行为。</li>
+</ol>
+<p>CWE 把这类缺陷归为 CWE-416。</p>
+<h2 id="123-double-free">12.3 double free：重复释放</h2>
+<p>double free 指的是<strong>同一个 chunk 被两次交给 free</strong>。后果不是简单的「释放了两次」，而是同一块内存在空闲链表里出现了两次，链表结构随之损坏：后续两次分配可能拿到同一个地址，两个指针指向同一块内存，写一个就会改到另一个；链表自环还可能让分配器遍历时死循环。</p>
+<p>glibc 的版本差异决定了这类攻击是否会被立即拦下：2.29 起 tcache 增加了 double free 检测，命中时打印 free(): double free detected in 2.29 并终止进程；而在更早的版本里，重复释放常常能悄悄进入 tcache 链表。CWE-415 对应这个缺陷。</p>
+<p>需要强调的是：<strong>free(NULL) 不是漏洞</strong>，C 标准规定它应当无副作用。真正的问题是把未初始化指针、野指针或已经失效的指针传给 free。</p>
+<h2 id="124-dup">12.4 DUP：同一块内存的两个有效指针</h2>
+<p>DUP（Double Use of Pointer，双重使用指针）指的是<strong>同一块内存同时被两个指针合法持有</strong>，其中一个被释放后，另一个就成了悬垂指针。它比 UAF 更隐蔽，因为从代码表面看两次释放的是两个不同的变量：</p>
+<table>
+<thead>
+<tr>
+<th>产生途径</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>容器删除元素未置空</td>
+<td>从链表中摘除节点后，外部仍持有指向该节点的指针</td>
+</tr>
+<tr>
+<td>浅拷贝结构体</td>
+<td>结构体里含指针成员，按值复制导致同一块内存有两个所有者</td>
+</tr>
+<tr>
+<td>引用计数写错</td>
+<td>计数少减或多减，导致释放次数与所有者数量不匹配</td>
+</tr>
+<tr>
+<td>提前释放再赋值</td>
+<td>先 free 再把同一地址赋给另一个变量</td>
+</tr>
+</tbody>
+</table>
+<h2 id="125">12.5 空指针解引用与崩溃原理</h2>
+<p>解引用空指针在 C 标准里是未定义行为。在主流 Linux 与 Windows 上，进程地址空间的最低端页面通常不被映射，因此访问地址 0 会触发页错误（page fault），内核发现该地址没有合法映射后投递 SIGSEGV，进程随即终止。</p>
+<p>这解释了一个常见现象：<strong>判空能挡住绝大多数空指针崩溃，但挡不住悬垂指针</strong>。空指针的值确定是 0，野指针的值不确定，判断它是否为空没有意义。真正该问的问题是「这个指针此刻是否仍然有效」。</p>
+<h2 id="126">12.6 野指针与未初始化指针</h2>
+<p>局部指针未初始化时，装的是栈上残留的旧值：</p>
+<div class="codehilite"><pre><span></span><code><span class="cm">/* 漏洞版：未初始化指针与悬垂栈指针 */</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdio.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdlib.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string.h&gt;</span>
+
+<span class="k">static</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="nf">dangling</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kt">char</span><span class="w"> </span><span class="n">buf</span><span class="p">[</span><span class="mi">16</span><span class="p">];</span>
+<span class="w">    </span><span class="n">strcpy</span><span class="p">(</span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="s">"secret"</span><span class="p">);</span><span class="w">      </span><span class="cm">/* buf 属于这个栈帧 */</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">buf</span><span class="p">;</span><span class="w">                 </span><span class="cm">/* 漏洞点：返回栈上局部变量的地址 */</span>
+<span class="p">}</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">p</span><span class="p">;</span><span class="w">                    </span><span class="cm">/* 漏洞点：未初始化，装的是栈垃圾 */</span>
+<span class="w">    </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">q</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">dangling</span><span class="p">();</span><span class="w">       </span><span class="cm">/* 悬垂：函数返回后栈帧失效 */</span>
+
+<span class="w">    </span><span class="cm">/* p 未初始化就解引用；q 指向已失效的栈空间 */</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">p</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">strlen</span><span class="p">(</span><span class="n">p</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="n">printf</span><span class="p">(</span><span class="s">"%s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">q</span><span class="p">)</span><span class="w"> </span><span class="n">printf</span><span class="p">(</span><span class="s">"%s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">q</span><span class="p">);</span>
+<span class="w">    </span><span class="n">free</span><span class="p">(</span><span class="n">p</span><span class="p">);</span><span class="w">                    </span><span class="cm">/* 把栈垃圾当堆指针释放 */</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>编译器可以帮忙抓一部分：GCC 的 -Wall 会给出 maybe-uninitialized 与 return-local-addr 警告，后者专门针对「返回局部变量地址」这种写法。</p>
+<p>修复要点有三条：指针声明时就给初值（NULL 或有效对象）、不要返回局部变量地址、释放后立即把指针置空。</p>
+<h2 id="127">12.7 指针算术越界</h2>
+<p>C 标准只保证<strong>在同一数组内部</strong>（以及数组末尾后一位可以取地址但不能解引用）的指针算术有效。一旦算出数组之外的指针并解引用，行为就是未定义的：</p>
+<div class="codehilite"><pre><span></span><code><span class="cm">/* 片段：指针算术越过数组末尾 */</span>
+<span class="kt">char</span><span class="w"> </span><span class="n">buf</span><span class="p">[</span><span class="mi">16</span><span class="p">];</span>
+<span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">buf</span><span class="p">;</span>
+<span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">32</span><span class="p">;</span><span class="w">      </span><span class="cm">/* 标准上已经是未定义行为 */</span>
+</code></pre></div>
+
+<p>这类越界的实际后果与数组下标越界一致：读到相邻对象的内容，或者破坏相邻对象。库函数的接口同样受此约束，例如 memcpy 的目标缓冲区必须至少能容纳指定长度，否则就是把指针算到了数组之外。</p>
+<h2 id="128">12.8 引用计数与智能指针</h2>
+<p>引用计数（reference counting）给每个对象维护一个计数：计数减到零时才真正释放内存。C++ 的 shared_ptr 用原子计数实现这个机制，它能挡住两类常见事故：</p>
+<ol>
+<li><strong>重复释放</strong>：引用计数归零前，多次「释放」只是计数递减。</li>
+<li><strong>部分悬垂</strong>：只要还有强引用存在，对象就不会被释放。</li>
+</ol>
+<p>它挡不住的则有：</p>
+<table>
+<thead>
+<tr>
+<th>局限</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>循环引用</td>
+<td>A 引用 B、B 引用 A，计数永远不归零，对象泄漏</td>
+</tr>
+<tr>
+<td>原始指针逃逸</td>
+<td>用 get() 取出裸指针后另行保存，原对象释放后裸指针悬垂</td>
+</tr>
+<tr>
+<td>多线程开销</td>
+<td>原子计数的原子操作带来额外成本</td>
+</tr>
+<tr>
+<td>语义不明确</td>
+<td>谁是所有者仍需要人来约定</td>
+</tr>
+</tbody>
+</table>
+<p>所以智能指针是<strong>减少事故概率</strong>的工具，不是消除事故的工具；判定一份代码是否安全，最终还是要回到「指针此刻是否有效」这个问题上。</p>
+<h2 id="129">12.9 漏洞版与修复版</h2>
+<div class="codehilite"><pre><span></span><code><span class="cm">/* 漏洞版：UAF + DUP + 重复释放 */</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdio.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdlib.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string.h&gt;</span>
+
+<span class="k">struct</span><span class="w"> </span><span class="nc">node</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">data</span><span class="p">;</span>
+<span class="w">    </span><span class="k">struct</span><span class="w"> </span><span class="nc">node</span><span class="w"> </span><span class="o">*</span><span class="n">next</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="k">struct</span><span class="w"> </span><span class="nc">node</span><span class="w"> </span><span class="o">*</span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">malloc</span><span class="p">(</span><span class="k">sizeof</span><span class="p">(</span><span class="o">*</span><span class="n">n</span><span class="p">));</span>
+<span class="w">    </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">alias</span><span class="p">;</span>
+
+<span class="w">    </span><span class="n">n</span><span class="o">-&gt;</span><span class="n">data</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">strdup</span><span class="p">(</span><span class="s">"top-secret"</span><span class="p">);</span>
+<span class="w">    </span><span class="n">alias</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">n</span><span class="o">-&gt;</span><span class="n">data</span><span class="p">;</span><span class="w">             </span><span class="cm">/* 同一块字符串内存出现第二个指针 */</span>
+
+<span class="w">    </span><span class="n">free</span><span class="p">(</span><span class="n">n</span><span class="o">-&gt;</span><span class="n">data</span><span class="p">);</span><span class="w">               </span><span class="cm">/* 释放后 n-&gt;data 与 alias 同时悬垂 */</span>
+<span class="w">    </span><span class="n">n</span><span class="o">-&gt;</span><span class="n">data</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">NULL</span><span class="p">;</span><span class="w">              </span><span class="cm">/* 只置空了一个指针，另一个仍然悬垂 */</span>
+
+<span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"%s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">alias</span><span class="p">);</span><span class="w">       </span><span class="cm">/* UAF：读取已释放内存 */</span>
+<span class="w">    </span><span class="n">free</span><span class="p">(</span><span class="n">alias</span><span class="p">);</span><span class="w">                 </span><span class="cm">/* double free：重复释放同一块 */</span>
+<span class="w">    </span><span class="n">free</span><span class="p">(</span><span class="n">n</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code><span class="cm">/* 修复版：明确所有权、释放后置空、只释放一次 */</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdio.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdlib.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string.h&gt;</span>
+
+<span class="k">struct</span><span class="w"> </span><span class="nc">node</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">data</span><span class="p">;</span>
+<span class="w">    </span><span class="k">struct</span><span class="w"> </span><span class="nc">node</span><span class="w"> </span><span class="o">*</span><span class="n">next</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="k">struct</span><span class="w"> </span><span class="nc">node</span><span class="w"> </span><span class="o">*</span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">malloc</span><span class="p">(</span><span class="k">sizeof</span><span class="p">(</span><span class="o">*</span><span class="n">n</span><span class="p">));</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+
+<span class="w">    </span><span class="n">n</span><span class="o">-&gt;</span><span class="n">data</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">strdup</span><span class="p">(</span><span class="s">"top-secret"</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">n</span><span class="o">-&gt;</span><span class="n">data</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">free</span><span class="p">(</span><span class="n">n</span><span class="p">);</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"%s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="o">-&gt;</span><span class="n">data</span><span class="p">);</span>
+
+<span class="w">    </span><span class="n">free</span><span class="p">(</span><span class="n">n</span><span class="o">-&gt;</span><span class="n">data</span><span class="p">);</span>
+<span class="w">    </span><span class="n">n</span><span class="o">-&gt;</span><span class="n">data</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">NULL</span><span class="p">;</span><span class="w">              </span><span class="cm">/* 关键：释放后置空，后续判断失效 */</span>
+<span class="w">    </span><span class="n">free</span><span class="p">(</span><span class="n">n</span><span class="p">);</span>
+<span class="w">    </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">NULL</span><span class="p">;</span><span class="w">                    </span><span class="cm">/* 关键：同样置空 */</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>修复版的关键在于<strong>同一块内存只由一个指针负责释放</strong>，并且释放后立刻把该指针置空，使后续的重复释放退化成一次无害的空指针释放。</p>
+<h2 id="1210">12.10 释放顺序与对象之间的依赖</h2>
+<p>多个对象互相引用时，释放顺序直接决定会不会产生悬垂指针：</p>
+<ul>
+<li>被依赖者先释放，会让依赖它的对象立刻变成悬垂。</li>
+<li>容器删除元素的正确顺序是三步：先从容器里摘除，再释放对象，最后把外部持有的指针置空。少任何一步都会留下悬垂指针。</li>
+<li>引用计数可以缓解顺序问题，但循环引用会让计数永远不归零，表现为泄漏而不是崩溃，排查时更容易被忽略。</li>
+</ul>
+<h2 id="1211">12.11 检测生命周期错误的手段</h2>
+<table>
+<thead>
+<tr>
+<th>工具</th>
+<th>能发现什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AddressSanitizer</td>
+<td>释放后使用、重复释放、越界读写，报告精确到分配点与释放点</td>
+</tr>
+<tr>
+<td>Valgrind</td>
+<td>释放后使用、未初始化读取，报告啰嗦但覆盖更广</td>
+</tr>
+<tr>
+<td>静态分析</td>
+<td>指针被释放后仍被使用、指针可能未初始化</td>
+</tr>
+</tbody>
+</table>
+<p>编译时用 -fsanitize=address 打开检查，运行时就会把这类错误变成明确的报错，而不是一次偶发的崩溃。但要注意 AddressSanitizer 依赖额外的运行时与影子内存，会改变进程的内存布局，做漏洞研究时不宜与利用代码同时开启。</p>
+<p>代码审查时，对每个指针问三个问题：它指向的对象什么时候创建、什么时候释放、谁负责在释放后把指针清空。</p>
+<h2 id="_1">本章小结</h2>
+<ul>
+<li>指针的三种状态是有效、悬垂、未初始化，判定依据是「此刻是否指向仍然有效的对象」。</li>
+<li>UAF 的危险在于释放并不清空内存，重新分配后旧指针会指向新对象，形成类型混淆。</li>
+<li>double free 破坏的是空闲链表结构，glibc 2.29 起对 tcache 路径有检测。</li>
+<li>DUP 的本质是所有权不唯一，修复要靠明确的所有权与释放后置空。</li>
+<li>空指针解引用触发页错误导致 SIGSEGV，但判空挡不住悬垂指针；智能指针减少事故但不消除事故。</li>
+</ul>
+<h2 id="_2">动手实践</h2>
+<ol>
+<li>编译第 12.6 节的示例，观察编译器给出的警告：</li>
+</ol>
+<p><code>bash
+   gcc -Wall -Wextra -O0 -o dangling dangling.c</code></p>
+<ol start="2">
+<li>在 GDB 中比较「返回局部变量地址」与「返回堆内存」两种写法得到的指针值：</li>
+</ol>
+<p><code>gdb
+   (gdb) break main
+   (gdb) run
+   (gdb) p/x q
+   (gdb) next
+   (gdb) p/x q</code></p>
+<ol start="3">
+<li>编译第 12.9 节的漏洞版并运行，记录输出内容与退出状态：</li>
+</ol>
+<p><code>bash
+   gcc -O0 -g -o uaf_dup uaf_dup.c
+   ./uaf_dup; echo "exit=$?"</code></p>
+<ol start="4">
+<li>
+<p>在代码里搜索所有 free 调用，确认每个被释放的指针在释放后都被置空，且没有第二处释放同一块内存。</p>
+</li>
+<li>
+<p>用 Valgrind 或 AddressSanitizer 重跑漏洞版，查看工具给出的诊断：</p>
+</li>
+</ol>
+<p><code>bash
+   gcc -fsanitize=address -g -o uaf_dup_asan uaf_dup.c
+   ./uaf_dup_asan</code></p>
+<div class="pager"><a class="prev" href="ch11-整数溢出与回绕.html"><small>上一章</small><b>第 11 章 整数溢出与回绕</b></a><a class="next" href="ch13-越界访问与off-by-one.html"><small>下一章</small><b>第 13 章 越界访问与 off-by-one</b></a></div>
+</main>
+<nav class="toc-right">
+<div class="t-h">本页目录</div>
+<a class="lv2" href="#121">12.1 指针的三种状态</a>
+<a class="lv2" href="#122-use-after-free">12.2 use-after-free：释放后使用</a>
+<a class="lv2" href="#123-double-free">12.3 double free：重复释放</a>
+<a class="lv2" href="#124-dup">12.4 DUP：同一块内存的两个有效指针</a>
+<a class="lv2" href="#125">12.5 空指针解引用与崩溃原理</a>
+<a class="lv2" href="#126">12.6 野指针与未初始化指针</a>
+<a class="lv2" href="#127">12.7 指针算术越界</a>
+<a class="lv2" href="#128">12.8 引用计数与智能指针</a>
+<a class="lv2" href="#129">12.9 漏洞版与修复版</a>
+<a class="lv2" href="#1210">12.10 释放顺序与对象之间的依赖</a>
+<a class="lv2" href="#1211">12.11 检测生命周期错误的手段</a>
+<a class="lv2" href="#_1">本章小结</a>
+<a class="lv2" href="#_2">动手实践</a>
+</nav>
+</div>
+</div>
+
+<div id="searchPanel"></div>
+<script>window.__SEARCH_INDEX__ = "../search-index.json";</script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

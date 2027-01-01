@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 31 章 环境搭建与工作流 | 二进制程序分析与 Pwn 入门</title>
+<meta name="description" content="第 31 章 环境搭建与工作流 本章目标 ：搭出一套能长期稳定使用的 pwn 工作环境，并把「拿到一道题」到「写出可提交脚本」的过程固化成可重复的流程。 - 在虚拟机、WSL 与 Docker 之间做取舍，选定主环境 - 用 Docker 固定 glibc 与工具链版本，用 patchelf 替换目标使用的 libc ">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="btn menu-btn" id="menuBtn" title="目录">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">BP</span><span>二进制程序分析与 Pwn 入门</span></a>
+  <span class="spacer"></span>
+  <div class="searchbox">
+    <input id="searchInput" type="search" placeholder="搜索全书内容…" autocomplete="off">
+    <kbd>Ctrl K</kbd>
+  </div>
+  <a class="btn" href="../figures.html">图示</a>
+  <button class="btn" id="themeBtn" title="切换主题">☾</button>
+</header>
+
+<aside class="sidebar">
+<div class="side-part">开始之前</div>
+<a class="side-link" href="../part0-start/ch00-如何使用这本书.html"><span class="num">00</span>第 0 章 如何使用这本书</a>
+<div class="side-part">第一部分 二进制分析基础</div>
+<a class="side-link" href="../part1-basics/ch01-认识二进制程序.html"><span class="num">01</span>第 1 章 认识二进制程序</a>
+<a class="side-link" href="../part1-basics/ch02-ELF文件格式.html"><span class="num">02</span>第 2 章 ELF 文件格式</a>
+<a class="side-link" href="../part1-basics/ch03-二进制如何被加载.html"><span class="num">03</span>第 3 章 二进制是如何被加载的</a>
+<a class="side-link" href="../part1-basics/ch04-x86-64汇编入门.html"><span class="num">04</span>第 4 章 x86-64 汇编入门</a>
+<a class="side-link" href="../part1-basics/ch05-栈与栈帧.html"><span class="num">05</span>第 5 章 栈与栈帧</a>
+<a class="side-link" href="../part1-basics/ch06-安全编译选项.html"><span class="num">06</span>第 6 章 安全编译选项</a>
+<a class="side-link" href="../part1-basics/ch07-第一次动手分析.html"><span class="num">07</span>第 7 章 第一次动手分析</a>
+<div class="side-part">第二部分 二进制漏洞介绍</div>
+<a class="side-link" href="../part2-vulns/ch08-内存布局与内存安全.html"><span class="num">08</span>第 8 章 内存布局与内存安全</a>
+<a class="side-link" href="../part2-vulns/ch09-栈溢出.html"><span class="num">09</span>第 9 章 栈缓冲区溢出</a>
+<a class="side-link" href="../part2-vulns/ch10-堆漏洞.html"><span class="num">10</span>第 10 章 堆漏洞</a>
+<a class="side-link" href="../part2-vulns/ch11-整数溢出与回绕.html"><span class="num">11</span>第 11 章 整数溢出与回绕</a>
+<a class="side-link" href="../part2-vulns/ch12-指针与生命周期问题.html"><span class="num">12</span>第 12 章 指针与对象生命周期</a>
+<a class="side-link" href="../part2-vulns/ch13-越界访问与off-by-one.html"><span class="num">13</span>第 13 章 越界访问与 off-by-one</a>
+<a class="side-link" href="../part2-vulns/ch14-格式化字符串漏洞.html"><span class="num">14</span>第 14 章 格式化字符串漏洞</a>
+<a class="side-link" href="../part2-vulns/ch15-信息泄露.html"><span class="num">15</span>第 15 章 信息泄露</a>
+<a class="side-link" href="../part2-vulns/ch16-其他逻辑类漏洞.html"><span class="num">16</span>第 16 章 其他逻辑类漏洞</a>
+<div class="side-part">第三部分 漏洞利用</div>
+<a class="side-link" href="../part3-exploit/ch17-漏洞利用原理.html"><span class="num">17</span>第 17 章 漏洞利用的原理</a>
+<a class="side-link" href="../part3-exploit/ch18-ROP基础.html"><span class="num">18</span>第 18 章 ROP 基础</a>
+<a class="side-link" href="../part3-exploit/ch19-ret2libc与libc泄露.html"><span class="num">19</span>第 19 章 ret2libc 与 libc 泄露</a>
+<a class="side-link" href="../part3-exploit/ch20-GOT-PLT与ret2plt.html"><span class="num">20</span>第 20 章 GOT/PLT 与 ret2plt</a>
+<a class="side-link" href="../part3-exploit/ch21-格式化字符串漏洞利用.html"><span class="num">21</span>第 21 章 格式化字符串漏洞的利用</a>
+<a class="side-link" href="../part3-exploit/ch22-堆利用入门.html"><span class="num">22</span>第 22 章 堆利用入门</a>
+<a class="side-link" href="../part3-exploit/ch23-绕过保护.html"><span class="num">23</span>第 23 章 绕过保护机制</a>
+<a class="side-link" href="../part3-exploit/ch24-SROP与高级技巧.html"><span class="num">24</span>第 24 章 SROP 与进阶技巧</a>
+<a class="side-link" href="../part3-exploit/ch25-one_gadget与实战.html"><span class="num">25</span>第 25 章 one_gadget 与完整实战</a>
+<div class="side-part">第四部分 pwn 工具的使用</div>
+<a class="side-link" href="ch26-静态分析工具.html"><span class="num">26</span>第 26 章 静态分析工具</a>
+<a class="side-link" href="ch27-动态分析工具.html"><span class="num">27</span>第 27 章 动态分析工具</a>
+<a class="side-link" href="ch28-Sanitizer与内存检测.html"><span class="num">28</span>第 28 章 Sanitizer 与内存检测</a>
+<a class="side-link" href="ch29-模糊测试与自动发现.html"><span class="num">29</span>第 29 章 模糊测试与自动发现</a>
+<a class="side-link" href="ch30-Pwntools使用.html"><span class="num">30</span>第 30 章 pwntools 使用</a>
+<a class="side-link active" href="ch31-环境搭建与工作流.html"><span class="num">31</span>第 31 章 环境搭建与工作流</a>
+<div class="side-part">第五部分 从入门到进阶</div>
+<a class="side-link" href="../part5-roadmap/ch32-学习路线图.html"><span class="num">32</span>第 32 章 学习路线图</a>
+<a class="side-link" href="../part5-roadmap/ch33-CTF解题工作流.html"><span class="num">33</span>第 33 章 CTF 解题工作流</a>
+<a class="side-link" href="../part5-roadmap/ch34-常用速查表.html"><span class="num">34</span>第 34 章 常用速查表</a>
+<a class="side-link" href="../part5-roadmap/ch35-进阶方向与资源.html"><span class="num">35</span>第 35 章 进阶方向与学习资源</a>
+</aside>
+
+<div class="main">
+<div class="page">
+<main class="content">
+<h1 id="31">第 31 章 环境搭建与工作流</h1>
+<blockquote>
+<p><strong>本章目标</strong>：搭出一套能长期稳定使用的 pwn 工作环境，并把「拿到一道题」到「写出可提交脚本」的过程固化成可重复的流程。
+- 在虚拟机、WSL 与 Docker 之间做取舍，选定主环境
+- 用 Docker 固定 glibc 与工具链版本，用 patchelf 替换目标使用的 libc
+- 用 apt source 与 debuginfod 拿到符号和源码
+- 建立目录组织、命名规范与一份可照着走的 checklist</p>
+</blockquote>
+<h2 id="311">31.1 选择运行环境</h2>
+<p>pwn 需要一个 Linux 环境。三个常见方案没有绝对优劣，取决于你更在意什么。</p>
+<table>
+<thead>
+<tr>
+<th>方案</th>
+<th>隔离性</th>
+<th>文件互通</th>
+<th>适合场景</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>虚拟机</td>
+<td>强</td>
+<td>需共享文件夹或网络传输</td>
+<td>要折腾内核、要复现完整系统</td>
+</tr>
+<tr>
+<td>WSL2</td>
+<td>中</td>
+<td>与 Windows 互通，但跨文件系统访问慢</td>
+<td>日常写脚本、随手取文件</td>
+</tr>
+<tr>
+<td>Docker</td>
+<td>中</td>
+<td>靠挂载卷互通</td>
+<td>要固定 glibc 版本、CI 化</td>
+</tr>
+</tbody>
+</table>
+<p>三个方案的取舍其实很明确：需要复现特定发行版环境时用容器，需要在 Linux 上随手敲命令时用 WSL，需要彻底隔离并且能随时还原系统时用虚拟机。实际做 pwn 的人往往同时有虚拟机和容器：虚拟机做日常调试，容器固定版本复现题目环境。</p>
+<p>工具地图见图 31-1，其中「动态分析」与「利用编写」两栏的多数工具都要求 Linux。</p>
+<p><img alt="pwn 常用工具地图" src="../images/30-toolchain-map.svg" /></p>
+<p><strong>图 31-1 pwn 常用工具地图：做 pwn 实际需要的四类工具及其分工</strong></p>
+<blockquote class="callout-tip">
+<p><strong>要点</strong>
+- 主环境只留一个，其余作为补充。工具分散在虚拟机和 WSL 两边时，路径和依赖问题会消耗大量时间。
+- 交叉文件系统访问慢是 WSL 最大的坑：把工程放在 WSL 的 Linux 文件系统里（例如 <code>~/pwn</code>），不要放在 <code>/mnt/c</code> 下面。</p>
+</blockquote>
+<p>WSL 还有两点要注意：一是部分 systemd 服务默认不启用，需要时再单独打开；二是 Windows 侧的程序访问 Linux 侧文件同样偏慢。因此「工程放在 Linux 目录里，需要的结果再拷回 Windows」是常见的折中。</p>
+<h2 id="312-docker">31.2 Docker 镜像与日常使用</h2>
+<p>pwntools 维护了官方镜像，可以直接拿来用：</p>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>docker<span class="w"> </span>pull<span class="w"> </span>pwntools/pwntools
+$<span class="w"> </span>docker<span class="w"> </span>run<span class="w"> </span>-it<span class="w"> </span>--rm<span class="w">     </span>--cap-add<span class="o">=</span>SYS_PTRACE<span class="w">     </span>--security-opt<span class="w"> </span><span class="nv">seccomp</span><span class="o">=</span>unconfined<span class="w">     </span>-v<span class="w"> </span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">"</span>:/work<span class="w"> </span>-w<span class="w"> </span>/work<span class="w">     </span>pwntools/pwntools<span class="w"> </span>bash
+</code></pre></div>
+
+<p>各参数的作用：</p>
+<ul>
+<li><code>--cap-add=SYS_PTRACE</code>：允许 ptrace。没有它，容器里 <code>gdb</code> 附加进程会失败。</li>
+<li><code>--security-opt seccomp=unconfined</code>：放宽 seccomp 白名单，减少工具被拦。</li>
+<li><code>-v "$PWD":/work</code>：把当前目录挂进容器的 <code>/work</code>。</li>
+<li><code>-w /work</code>：把工作目录设成 <code>/work</code>。</li>
+</ul>
+<p>想固定环境，也可以自己写一个镜像。下面是一份简单的 Dockerfile：</p>
+<div class="codehilite"><pre><span></span><code>FROM pwntools/pwntools
+RUN apt-get update &amp;&amp; apt-get install -y gdb
+WORKDIR /work
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>docker<span class="w"> </span>build<span class="w"> </span>-t<span class="w"> </span>mypwn<span class="w"> </span>.
+$<span class="w"> </span>docker<span class="w"> </span>run<span class="w"> </span>-it<span class="w"> </span>--rm<span class="w"> </span>--cap-add<span class="o">=</span>SYS_PTRACE<span class="w"> </span>--security-opt<span class="w"> </span><span class="nv">seccomp</span><span class="o">=</span>unconfined<span class="w"> </span>-v<span class="w"> </span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">"</span>:/work<span class="w"> </span>mypwn<span class="w"> </span>bash
+</code></pre></div>
+
+<p>这样每次开箱即用，不会因为 apt 升级把 glibc 版本带偏。</p>
+<p>容器还有一个好处是随手可弃：跑出问题时把容器删掉重建即可，不会污染主机环境。反过来，如果某个命令依赖了容器里没有的东西（比如某个 Python 包），应当把它写进 Dockerfile 重新构建，而不是在容器里临时安装——临时的改动会随容器一起消失。</p>
+<p>也可以用发行版镜像搭一个固定 glibc 版本的容器：</p>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>docker<span class="w"> </span>run<span class="w"> </span>-it<span class="w"> </span>--rm<span class="w"> </span>-v<span class="w"> </span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">"</span>:/work<span class="w"> </span>-w<span class="w"> </span>/work<span class="w"> </span>ubuntu:20.04<span class="w"> </span>bash
+</code></pre></div>
+
+<h2 id="313-glibc">31.3 glibc 版本管理</h2>
+<p>不同发行版自带的 glibc 版本不同（Ubuntu 20.04 是 2.31，Ubuntu 22.04 是 2.35，Debian 12 是 2.36，CentOS 7 是 2.17，以各发行版实际发布为准）。目标程序在别人机器上跑时用的是对方的 libc，偏移对不上，利用就无从谈起。所以拿到题目要做的第一件事，是确定并准备正确的 libc。</p>
+<p>常见思路有四种：</p>
+<ul>
+<li><strong>用匹配的容器</strong>：题目来自哪个发行版就拉哪个镜像，在容器里编译和调试。</li>
+<li><strong>解包 .deb 取 libc</strong>：把发行版的 <code>libc6</code> 安装包下载下来，用 <code>dpkg-deb -x</code> 解出 <code>libc.so.6</code> 与对应的 <code>ld-linux-x86-64.so.2</code>。</li>
+</ul>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>dpkg-deb<span class="w"> </span>-x<span class="w"> </span>libc6_2.31-0ubuntu9_amd64.deb<span class="w"> </span>./sysroot
+$<span class="w"> </span>ls<span class="w"> </span>sysroot/lib/x86_64-linux-gnu/libc.so.6<span class="w"> </span>sysroot/lib/x86_64-linux-gnu/ld-2.31.so
+</code></pre></div>
+
+<ul>
+<li><strong>用 patchelf 换掉解释器与库路径</strong>：让目标改用自带的 libc。</li>
+</ul>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>patchelf<span class="w"> </span>--set-interpreter<span class="w"> </span>./ld-2.31.so<span class="w"> </span>--set-rpath<span class="w"> </span><span class="s1">'$ORIGIN'</span><span class="w"> </span>./vuln
+$<span class="w"> </span>patchelf<span class="w"> </span>--print-interpreter<span class="w"> </span>./vuln
+$<span class="w"> </span>patchelf<span class="w"> </span>--print-rpath<span class="w"> </span>./vuln
+</code></pre></div>
+
+<ul>
+<li><strong>查现成的 libc 库</strong>：libc.rip 与 libc-database 之类的站点按符号偏移反查版本，拿到的包通常自带配套的 <code>ld.so</code> 与补丁。</li>
+</ul>
+<p>确定 libc 版本的另一个办法是看目标声明的符号版本要求：</p>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>readelf<span class="w"> </span>-V<span class="w"> </span>./vuln<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>GLIBC
+</code></pre></div>
+
+<p>输出里出现的 <code>GLIBC_2.xx</code> 就是目标需要的最低符号版本，能帮你判断需要哪个年代的 libc。</p>
+<blockquote class="callout-warn">
+<p><strong>警告</strong>
+- 换 libc 必须连动态链接器一起换。只换 <code>libc.so.6</code> 而保留系统的 <code>ld.so</code>，运行时多半会报 <code>version 'GLIBC_2.xx' not found</code>。
+- <code>$ORIGIN</code> 是 patchelf 的特殊写法，表示「以当前二进制所在目录为基准」。</p>
+</blockquote>
+<p>版本管理还有另一层含义：libc 的差异不只是函数地址不同。glibc 2.26 引入 tcache，glibc 2.29 加入 tcache 的 double-free 检测，glibc 2.32 引入 safe-linking，glibc 2.34 移除 <code>__free_hook</code> 与 <code>__malloc_hook</code>。同一份利用代码在不同 libc 上能否成立，取决于目标用到的版本特性。</p>
+<h2 id="314">31.4 符号与源码</h2>
+<p>libc 的调试符号可以单独安装：</p>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>libc6-dbg
+</code></pre></div>
+
+<p>源码要用 <code>apt source</code>，前提是在软件源里启用了 <code>deb-src</code>：</p>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"deb-src http://archive.ubuntu.com/ubuntu jammy main"</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>sudo<span class="w"> </span>tee<span class="w"> </span>/etc/apt/sources.list.d/glibc-src.list
+$<span class="w"> </span>sudo<span class="w"> </span>apt<span class="w"> </span>update
+$<span class="w"> </span>apt-get<span class="w"> </span><span class="nb">source</span><span class="w"> </span>glibc
+</code></pre></div>
+
+<p>（软件源代号按自己的发行版替换。）拿到源码目录后，在 gdb 里把路径映射过去，就能看到 libc 内部函数的源码：</p>
+<div class="codehilite"><pre><span></span><code>(gdb) set substitute-path /build/glibc-2.35-xxx/glibc ./glibc-2.35
+</code></pre></div>
+
+<p>不想下载源码时，可以用 debuginfod 服务按需拉取：</p>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span><span class="nb">export</span><span class="w"> </span><span class="nv">DEBUGINFOD_URLS</span><span class="o">=</span><span class="s2">"https://debuginfod.elfutils.org/"</span>
+$<span class="w"> </span>sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>debuginfod
+$<span class="w"> </span>debuginfod-find<span class="w"> </span>debuginfo<span class="w"> </span>&lt;发行版的<span class="w"> </span>glibc<span class="w"> </span>调试包名&gt;
+$<span class="w"> </span>debuginfod-find<span class="w"> </span><span class="nb">source</span><span class="w"> </span>&lt;发行版的<span class="w"> </span>glibc<span class="w"> </span>调试包名&gt;
+</code></pre></div>
+
+<p>包名的确切写法在各发行版的 debuginfod 索引里，查询前先看索引页面。</p>
+<p>拿到调试符号后，在 GDB 里加一行 <code>set sysroot</code> 指向解包出来的目录，就能让 GDB 顺着符号表找到对应的库文件；配合前面说的 <code>set substitute-path</code> 映射源码路径，调试 libc 内部函数时的体验会完整很多。</p>
+<h2 id="315-checksec">31.5 checksec：看清保护开关</h2>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>checksec<span class="w"> </span>--file<span class="o">=</span>./vuln
+$<span class="w"> </span>pwn<span class="w"> </span>checksec<span class="w"> </span>--file<span class="w"> </span>./vuln
+</code></pre></div>
+
+<p>pwntools 内置的版本也可以直接在 Python 里调用：</p>
+<div class="codehilite"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">pwn</span><span class="w"> </span><span class="kn">import</span> <span class="o">*</span>
+<span class="n">elf</span> <span class="o">=</span> <span class="n">ELF</span><span class="p">(</span><span class="s1">'./vuln'</span><span class="p">)</span>
+<span class="n">elf</span><span class="o">.</span><span class="n">checksec</span><span class="p">()</span>
+</code></pre></div>
+
+<p>输出形如：</p>
+<div class="codehilite"><pre><span></span><code>[+] Arch: amd64
+[-] RELRO: No RELRO
+[-] Stack Canary: 'No canary found'
+[+] NX: enabled
+[-] PIE: No PIE (0x400000)
+[+] FORTIFY: enabled
+</code></pre></div>
+
+<p>这六项决定了利用路线：有 canary 就得先泄露，有 PIE 就得先泄露基址，RELRO 决定 GOT 能不能写。</p>
+<p>这几项也可以自己手工判断，作为对工具结果的交叉验证：PIE 看 ELF 头的 <code>Type</code> 是不是 <code>DYN</code>；canary 看动态符号里有没有 <code>__stack_chk_fail</code>；NX 看 <code>GNU_STACK</code> 段有没有 <code>X</code> 权限；RELRO 看有没有 <code>GNU_RELRO</code> 段与 <code>BIND_NOW</code> 条目。</p>
+<h2 id="316">31.6 目录组织与命名规范</h2>
+<p>推荐结构：</p>
+<div class="codehilite"><pre><span></span><code>pwn/
+├── chall/       # 题目附件：vuln、libc.so.6、flag.txt
+├── exp/         # 利用脚本
+├── libc/        # 各版本 libc 与配套的 ld.so
+├── tools/       # 辅助脚本，例如 ropper 的 gadget 导出
+└── notes/       # 分析笔记，一题一篇
+</code></pre></div>
+
+<p>命名规范建议：</p>
+<ul>
+<li>利用脚本：<code>exp_&lt;题目名&gt;_&lt;漏洞类型&gt;.py</code>，例如 <code>exp_babypwn_stack.py</code>。</li>
+<li>笔记：<code>notes/&lt;日期&gt;-&lt;题目名&gt;.md</code>，开头写清楚题目来源、编译选项和保护开关。</li>
+<li>libc：按版本命名，例如 <code>libc/glibc-2.31-amd64/libc.so.6</code>。</li>
+<li>每一题单独一个分支或单独一个目录，不要把不同题目的脚本混在一个文件里。</li>
+</ul>
+<p>笔记里建议固定记录五项内容：题目来源与链接、编译选项（从 Dockerfile 或题目描述抄下来）、保护开关六项、libc 版本与来源、关键偏移表。有了这五项，换一台机器复现时就不用从头摸索。</p>
+<p>把工程放进 git 管理是个好习惯：脚本、笔记和 libc 都可以提交，利用脚本改坏了还能随时回退。<code>.gitignore</code> 里把大体积的崩溃样本、模糊测试输出目录排除掉，只保留有价值的部分。</p>
+<h2 id="317-checklist">31.7 从拿到题到写脚本的 checklist</h2>
+<ol>
+<li><strong>保存原始附件</strong>，不要修改原文件；记录校验和：<code>sha256sum vuln</code>。</li>
+<li><strong>看清目标</strong>：<code>file</code> 确认架构与链接方式，<code>checksec</code> 记录六项保护开关。</li>
+<li><strong>摸清功能</strong>：<code>strings</code> 看提示语，<code>objdump -d -M intel</code> 或 radare2 看主流程，必要时先手动跑一遍。</li>
+<li><strong>确认交互流程</strong>：把提示语、输入顺序、退出条件写进笔记，再动手写脚本。</li>
+<li><strong>定位漏洞</strong>：结合反汇编确认漏洞位置、触发条件与破坏的对象。</li>
+<li><strong>准备 libc</strong>：<code>ldd ./vuln</code> 或读 <code>.dynamic</code> 判断版本，下载配套的 <code>libc.so.6</code> 与 <code>ld.so</code>。</li>
+<li><strong>写脚本骨架</strong>：先只打通 IO，确认能收到提示符、能把数据发出去。</li>
+<li><strong>构造 payload</strong>：先用 <code>cyclic</code> 定位偏移，再用 <code>ROP</code> 或手写字节拼装。</li>
+<li><strong>本地验证</strong>：关掉 ASLR 复现地址，确认触发的是你想触发的路径。</li>
+<li><strong>远程测试</strong>：加超时与异常处理，把泄露、构造、触发三段分开。</li>
+<li><strong>整理笔记</strong>：把偏移、gadget 地址、one_gadget、失败现象全部写下来。</li>
+</ol>
+<p>这十一步不必每次全走一遍。老题重做时，第 2、6、10 步的信息通常已经确定，可以直接从第 7 步开始；遇到新工具时再回头补前面的记录。</p>
+<p>其中第 3 步和第 4 步最容易被跳过，却最能省时间。把手工运行的结果（提示语原文、输入输出长度）抄进笔记，写脚本时就不用反复试；同时记下每一次失败的现象，下次遇到同类题目会立刻想起上次卡在哪。</p>
+<h2 id="_1">本章小结</h2>
+<ul>
+<li>虚拟机、WSL 与 Docker 各有取舍，主环境只留一个，工程放在本地文件系统里。</li>
+<li>Docker 镜像能固定 glibc 与工具链版本，跑 gdb 需要 <code>--cap-add=SYS_PTRACE</code> 与放宽 seccomp。</li>
+<li>拿到题目先确定 glibc 版本，用容器、解包 .deb、patchelf 或现成 libc 库准备配套的 <code>libc.so.6</code> 与 <code>ld.so</code>。</li>
+<li><code>checksec</code> 的六项结果决定利用路线，拿到题先记录。</li>
+<li>目录分成 chall、exp、libc、tools、notes 五块，脚本与笔记一一对应。</li>
+<li>十一步 checklist 覆盖了从看文件到远程可提交的完整流程。</li>
+</ul>
+<h2 id="_2">动手实践</h2>
+<ol>
+<li>拉起 pwntools 容器并验证 gdb 可用：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>docker<span class="w"> </span>pull<span class="w"> </span>pwntools/pwntools
+$<span class="w"> </span>docker<span class="w"> </span>run<span class="w"> </span>-it<span class="w"> </span>--rm<span class="w"> </span>--cap-add<span class="o">=</span>SYS_PTRACE<span class="w"> </span>--security-opt<span class="w"> </span><span class="nv">seccomp</span><span class="o">=</span>unconfined<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>-v<span class="w"> </span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">"</span>:/work<span class="w"> </span>-w<span class="w"> </span>/work<span class="w"> </span>pwntools/pwntools<span class="w"> </span>bash
+<span class="c1"># 容器内：</span>
+$<span class="w"> </span>gdb<span class="w"> </span>--version
+$<span class="w"> </span>python3<span class="w"> </span>-c<span class="w"> </span><span class="s2">"from pwn import *; print('ok')"</span>
+</code></pre></div>
+
+<ol start="2">
+<li>在容器里编译一个带 canary 与 PIE 的程序，检查保护开关：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>gcc<span class="w"> </span>-o<span class="w"> </span>demo<span class="w"> </span>-fstack-protector-all<span class="w"> </span>-pie<span class="w"> </span>demo.c
+$<span class="w"> </span>checksec<span class="w"> </span>--file<span class="o">=</span>./demo
+</code></pre></div>
+
+<ol start="3">
+<li>用 patchelf 把目标换成另一个目录里的 libc，并确认解释器也被改掉：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>patchelf<span class="w"> </span>--set-interpreter<span class="w"> </span>./ld-2.31.so<span class="w"> </span>--set-rpath<span class="w"> </span><span class="s1">'$ORIGIN'</span><span class="w"> </span>./vuln
+$<span class="w"> </span>patchelf<span class="w"> </span>--print-interpreter<span class="w"> </span>./vuln
+$<span class="w"> </span>ldd<span class="w"> </span>./vuln
+</code></pre></div>
+
+<ol start="4">
+<li>建立自己的目录结构，并把练习程序与笔记放进去：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>mkdir<span class="w"> </span>-p<span class="w"> </span>chall<span class="w"> </span>exp<span class="w"> </span>libc<span class="w"> </span>tools<span class="w"> </span>notes
+$<span class="w"> </span>cp<span class="w"> </span>./vuln<span class="w"> </span>chall/
+$<span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s1">'# 练习题笔记'</span><span class="w"> </span>&gt;<span class="w"> </span>notes/<span class="k">$(</span>date<span class="w"> </span>+%F<span class="k">)</span>-demo.md
+</code></pre></div>
+
+<ol start="5">
+<li>按 31.7 的清单走一遍：写清目标信息、交互流程、漏洞位置，再用 pwntools 写出能稳定复现的脚本。</li>
+</ol>
+<div class="pager"><a class="prev" href="ch30-Pwntools使用.html"><small>上一章</small><b>第 30 章 pwntools 使用</b></a><a class="next" href="../part5-roadmap/ch32-学习路线图.html"><small>下一章</small><b>第 32 章 学习路线图</b></a></div>
+</main>
+<nav class="toc-right">
+<div class="t-h">本页目录</div>
+<a class="lv2" href="#311">31.1 选择运行环境</a>
+<a class="lv2" href="#312-docker">31.2 Docker 镜像与日常使用</a>
+<a class="lv2" href="#313-glibc">31.3 glibc 版本管理</a>
+<a class="lv2" href="#314">31.4 符号与源码</a>
+<a class="lv2" href="#315-checksec">31.5 checksec：看清保护开关</a>
+<a class="lv2" href="#316">31.6 目录组织与命名规范</a>
+<a class="lv2" href="#317-checklist">31.7 从拿到题到写脚本的 checklist</a>
+<a class="lv2" href="#_1">本章小结</a>
+<a class="lv2" href="#_2">动手实践</a>
+</nav>
+</div>
+</div>
+
+<div id="searchPanel"></div>
+<script>window.__SEARCH_INDEX__ = "../search-index.json";</script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

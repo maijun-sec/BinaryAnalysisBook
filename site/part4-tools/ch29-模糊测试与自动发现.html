@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 29 章 模糊测试与自动发现 | 二进制程序分析与 Pwn 入门</title>
+<meta name="description" content="第 29 章 模糊测试与自动发现 本章目标 ：理解覆盖率引导的模糊测试是怎么自动找出崩溃输入的，并能用 AFL++ 与 libFuzzer 对自己的程序跑一轮真实测试。 - 说清变异、覆盖率反馈、语料维护三件事如何构成模糊测试的循环 - 用 AFL++ 插桩并对目标跑一轮 fuzz，用 afl-cmin 与 afl-t">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="btn menu-btn" id="menuBtn" title="目录">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">BP</span><span>二进制程序分析与 Pwn 入门</span></a>
+  <span class="spacer"></span>
+  <div class="searchbox">
+    <input id="searchInput" type="search" placeholder="搜索全书内容…" autocomplete="off">
+    <kbd>Ctrl K</kbd>
+  </div>
+  <a class="btn" href="../figures.html">图示</a>
+  <button class="btn" id="themeBtn" title="切换主题">☾</button>
+</header>
+
+<aside class="sidebar">
+<div class="side-part">开始之前</div>
+<a class="side-link" href="../part0-start/ch00-如何使用这本书.html"><span class="num">00</span>第 0 章 如何使用这本书</a>
+<div class="side-part">第一部分 二进制分析基础</div>
+<a class="side-link" href="../part1-basics/ch01-认识二进制程序.html"><span class="num">01</span>第 1 章 认识二进制程序</a>
+<a class="side-link" href="../part1-basics/ch02-ELF文件格式.html"><span class="num">02</span>第 2 章 ELF 文件格式</a>
+<a class="side-link" href="../part1-basics/ch03-二进制如何被加载.html"><span class="num">03</span>第 3 章 二进制是如何被加载的</a>
+<a class="side-link" href="../part1-basics/ch04-x86-64汇编入门.html"><span class="num">04</span>第 4 章 x86-64 汇编入门</a>
+<a class="side-link" href="../part1-basics/ch05-栈与栈帧.html"><span class="num">05</span>第 5 章 栈与栈帧</a>
+<a class="side-link" href="../part1-basics/ch06-安全编译选项.html"><span class="num">06</span>第 6 章 安全编译选项</a>
+<a class="side-link" href="../part1-basics/ch07-第一次动手分析.html"><span class="num">07</span>第 7 章 第一次动手分析</a>
+<div class="side-part">第二部分 二进制漏洞介绍</div>
+<a class="side-link" href="../part2-vulns/ch08-内存布局与内存安全.html"><span class="num">08</span>第 8 章 内存布局与内存安全</a>
+<a class="side-link" href="../part2-vulns/ch09-栈溢出.html"><span class="num">09</span>第 9 章 栈缓冲区溢出</a>
+<a class="side-link" href="../part2-vulns/ch10-堆漏洞.html"><span class="num">10</span>第 10 章 堆漏洞</a>
+<a class="side-link" href="../part2-vulns/ch11-整数溢出与回绕.html"><span class="num">11</span>第 11 章 整数溢出与回绕</a>
+<a class="side-link" href="../part2-vulns/ch12-指针与生命周期问题.html"><span class="num">12</span>第 12 章 指针与对象生命周期</a>
+<a class="side-link" href="../part2-vulns/ch13-越界访问与off-by-one.html"><span class="num">13</span>第 13 章 越界访问与 off-by-one</a>
+<a class="side-link" href="../part2-vulns/ch14-格式化字符串漏洞.html"><span class="num">14</span>第 14 章 格式化字符串漏洞</a>
+<a class="side-link" href="../part2-vulns/ch15-信息泄露.html"><span class="num">15</span>第 15 章 信息泄露</a>
+<a class="side-link" href="../part2-vulns/ch16-其他逻辑类漏洞.html"><span class="num">16</span>第 16 章 其他逻辑类漏洞</a>
+<div class="side-part">第三部分 漏洞利用</div>
+<a class="side-link" href="../part3-exploit/ch17-漏洞利用原理.html"><span class="num">17</span>第 17 章 漏洞利用的原理</a>
+<a class="side-link" href="../part3-exploit/ch18-ROP基础.html"><span class="num">18</span>第 18 章 ROP 基础</a>
+<a class="side-link" href="../part3-exploit/ch19-ret2libc与libc泄露.html"><span class="num">19</span>第 19 章 ret2libc 与 libc 泄露</a>
+<a class="side-link" href="../part3-exploit/ch20-GOT-PLT与ret2plt.html"><span class="num">20</span>第 20 章 GOT/PLT 与 ret2plt</a>
+<a class="side-link" href="../part3-exploit/ch21-格式化字符串漏洞利用.html"><span class="num">21</span>第 21 章 格式化字符串漏洞的利用</a>
+<a class="side-link" href="../part3-exploit/ch22-堆利用入门.html"><span class="num">22</span>第 22 章 堆利用入门</a>
+<a class="side-link" href="../part3-exploit/ch23-绕过保护.html"><span class="num">23</span>第 23 章 绕过保护机制</a>
+<a class="side-link" href="../part3-exploit/ch24-SROP与高级技巧.html"><span class="num">24</span>第 24 章 SROP 与进阶技巧</a>
+<a class="side-link" href="../part3-exploit/ch25-one_gadget与实战.html"><span class="num">25</span>第 25 章 one_gadget 与完整实战</a>
+<div class="side-part">第四部分 pwn 工具的使用</div>
+<a class="side-link" href="ch26-静态分析工具.html"><span class="num">26</span>第 26 章 静态分析工具</a>
+<a class="side-link" href="ch27-动态分析工具.html"><span class="num">27</span>第 27 章 动态分析工具</a>
+<a class="side-link" href="ch28-Sanitizer与内存检测.html"><span class="num">28</span>第 28 章 Sanitizer 与内存检测</a>
+<a class="side-link active" href="ch29-模糊测试与自动发现.html"><span class="num">29</span>第 29 章 模糊测试与自动发现</a>
+<a class="side-link" href="ch30-Pwntools使用.html"><span class="num">30</span>第 30 章 pwntools 使用</a>
+<a class="side-link" href="ch31-环境搭建与工作流.html"><span class="num">31</span>第 31 章 环境搭建与工作流</a>
+<div class="side-part">第五部分 从入门到进阶</div>
+<a class="side-link" href="../part5-roadmap/ch32-学习路线图.html"><span class="num">32</span>第 32 章 学习路线图</a>
+<a class="side-link" href="../part5-roadmap/ch33-CTF解题工作流.html"><span class="num">33</span>第 33 章 CTF 解题工作流</a>
+<a class="side-link" href="../part5-roadmap/ch34-常用速查表.html"><span class="num">34</span>第 34 章 常用速查表</a>
+<a class="side-link" href="../part5-roadmap/ch35-进阶方向与资源.html"><span class="num">35</span>第 35 章 进阶方向与学习资源</a>
+</aside>
+
+<div class="main">
+<div class="page">
+<main class="content">
+<h1 id="29">第 29 章 模糊测试与自动发现</h1>
+<blockquote>
+<p><strong>本章目标</strong>：理解覆盖率引导的模糊测试是怎么自动找出崩溃输入的，并能用 AFL++ 与 libFuzzer 对自己的程序跑一轮真实测试。
+- 说清变异、覆盖率反馈、语料维护三件事如何构成模糊测试的循环
+- 用 AFL++ 插桩并对目标跑一轮 fuzz，用 afl-cmin 与 afl-tmin 整理语料
+- 用 libFuzzer 把待测逻辑写成 <code>LLVMFuzzerTestOneInput</code> 并编译运行
+- 清楚 fuzzing 在 pwn 中能做什么、不能做什么</p>
+</blockquote>
+<h2 id="291">29.1 模糊测试的基本原理</h2>
+<p>模糊测试（fuzzing）的想法很朴素：不断生成看起来像样的输入喂给程序，观察程序是否崩溃。</p>
+<p>朴素做法效率极低，因为随机输入几乎不可能走进深层逻辑。覆盖率引导的模糊测试（coverage-guided fuzzing）解决的就是这个问题：把程序执行过的路径当作反馈，只有当新输入走到了此前没走过的分支时，才把它留下来继续变异。</p>
+<p>图 29-1 画出这个循环。</p>
+<p><img alt="覆盖率引导的模糊测试循环" src="../images/33-fuzzing-loop.svg" /></p>
+<p><strong>图 29-1 覆盖率引导的模糊测试循环：种子语料、变异、执行目标、覆盖率反馈，崩溃或挂起时样本被单独保存</strong></p>
+<p>循环里有四个要素：</p>
+<ul>
+<li><strong>种子语料（seed corpus）</strong>：一批初始输入，放进 <code>corpus/</code> 目录。质量决定起点，好的种子能省下大量时间。</li>
+<li><strong>变异（mutation）</strong>：对种子做字节翻转、块插入、数值替换等扰动，生成新输入。</li>
+<li><strong>覆盖率反馈</strong>：目标插桩后记录走过哪些分支，fuzzer 据此判断新输入是否有价值。</li>
+<li><strong>语料维护</strong>：把带来新覆盖的输入收进队列，继续参与后续变异。</li>
+</ul>
+<p>这四件事必须配套才有效。没有覆盖率反馈，fuzzer 就是随机试；没有语料维护，队列会越来越臃肿，变异效率持续下降；没有变异策略，再好的种子也走不远。AFL++ 把这些都做成了默认行为，实际使用时最需要人工干预的往往只有一件事：准备对的种子和字典。</p>
+<h2 id="292-afl">29.2 AFL++ 的安装与插桩原理</h2>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>afl++<span class="w">                 </span><span class="c1"># 发行版打包版本</span>
+$<span class="w"> </span>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/AFLplusplus/AFLplusplus
+$<span class="w"> </span><span class="nb">cd</span><span class="w"> </span>AFLplusplus
+$<span class="w"> </span>make<span class="w"> </span><span class="nv">LLVM_CONFIG</span><span class="o">=</span>clang<span class="w">                 </span><span class="c1"># 构建 LLVM 模式</span>
+$<span class="w"> </span>sudo<span class="w"> </span>make<span class="w"> </span>install<span class="w">                      </span><span class="c1"># 安装到 /usr/local/bin</span>
+</code></pre></div>
+
+<p>直接 <code>make</code> 构建的是经典 GCC 模式（<code>afl-gcc</code>、<code>afl-g++</code>）；加上 <code>LLVM_CONFIG=clang</code> 构建的是 LLVM 模式，插桩更快，工具名带 <code>-fast</code> 后缀。</p>
+<p>插桩原理一句话就能说清：编译器在每个基本块结尾插入一小段代码，把「上一个基本块与当前基本块」组成的边的哈希写入一张共享内存里的位图；fuzzer 读取这张位图，就知道哪些路径已经走过。</p>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>afl-clang-fast<span class="w"> </span>-g<span class="w"> </span>-o<span class="w"> </span>vuln<span class="w"> </span>vuln.c
+$<span class="w"> </span>file<span class="w"> </span>vuln
+vuln:<span class="w"> </span>ELF<span class="w"> </span><span class="m">64</span>-bit<span class="w"> </span>LSB<span class="w"> </span>pie<span class="w"> </span>executable,<span class="w"> </span>x86-64,<span class="w"> </span>...<span class="w"> </span>
+</code></pre></div>
+
+<p>插桩后的二进制看起来与普通程序没有区别，但它的行为已经被改写，运行时会额外维护那张覆盖位图。</p>
+<p>想确认插桩是否生效，可以用 <code>afl-showmap</code> 单独统计某个输入覆盖到的边：</p>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>afl-showmap<span class="w"> </span>-o<span class="w"> </span>map<span class="w"> </span>--<span class="w"> </span>./vuln<span class="w"> </span>@@<span class="w"> </span>&lt;<span class="w"> </span><span class="k">in</span>/seed1
+$<span class="w"> </span>wc<span class="w"> </span>-l<span class="w"> </span>map
+</code></pre></div>
+
+<p>输出为空说明覆盖为零，通常是插桩没生效，或种子根本没进到目标逻辑里。</p>
+<p>AFL++ 还支持 <code>-n</code> 表示不对目标插桩、直接运行已有二进制；此时没有覆盖率反馈，fuzzer 退化成随机测试，只适合做最基本的健壮性检查。</p>
+<h2 id="293">29.3 基本用法与输出目录</h2>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>mkdir<span class="w"> </span>-p<span class="w"> </span><span class="k">in</span><span class="w"> </span>out
+$<span class="w"> </span><span class="nb">printf</span><span class="w"> </span><span class="s1">'AAAA'</span><span class="w"> </span>&gt;<span class="w"> </span><span class="k">in</span>/seed1
+$<span class="w"> </span>afl-fuzz<span class="w"> </span>-i<span class="w"> </span><span class="k">in</span><span class="w"> </span>-o<span class="w"> </span>out<span class="w"> </span>--<span class="w"> </span>./vuln
+</code></pre></div>
+
+<p>默认情况下目标从标准输入读数据。如果目标是从文件读参数，用 @@ 作为路径占位符：</p>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>afl-fuzz<span class="w"> </span>-i<span class="w"> </span><span class="k">in</span><span class="w"> </span>-o<span class="w"> </span>out<span class="w"> </span>--<span class="w"> </span>./vuln<span class="w"> </span>@@
+</code></pre></div>
+
+<p>运行中的状态行大致长这样：</p>
+<div class="codehilite"><pre><span></span><code>[+] 1.8k/s cov: 132 f: 3.4k exp: 1/1.1k time: 1m crash: 0/1 hang: 0
+</code></pre></div>
+
+<p>依次是执行速度、累计覆盖的边数、语料文件数、当前尝试的样本、总耗时、崩溃数与挂起数。<code>cov</code> 长时间不涨，说明变异没有走出新路径，通常要回去补种子或加字典。</p>
+<p>几个常用选项：<code>-t</code> 指定单次执行的超时毫秒数，<code>-m</code> 指定内存上限（默认 50 MB，用 <code>-m none</code> 取消），<code>-V</code> 限制总运行秒数，<code>-M main</code> 与 <code>-S sec</code> 用来并行跑多个实例并共享语料，<code>-x</code> 指定字典，<code>-C</code> 进入崩溃最小化模式。目标从命令行参数读文件时，命令里写上 @@ 作为路径占位符，AFL++ 会自动把当前样本的路径替换进去。</p>
+<p><code>out</code> 目录的结构是固定的：</p>
+<div class="codehilite"><pre><span></span><code>out/
+├── crashes/        # 触发崩溃的输入
+├── hangs/          # 超时的输入
+├── queue/          # 队列：有效语料与 AFL 自身状态
+│   └── id:000000,...
+└── fuzzer_stats    # 统计信息
+</code></pre></div>
+
+<h2 id="294-afl-cminafl-tmin">29.4 语料维护：afl-cmin、afl-tmin 与字典</h2>
+<p>语料会越积越多，其中大量是重复覆盖的旧路径，会拖慢 fuzzer。</p>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>afl-cmin<span class="w"> </span>-i<span class="w"> </span><span class="k">in</span><span class="w"> </span>-o<span class="w"> </span>min<span class="w"> </span>--<span class="w"> </span>./vuln<span class="w">                </span><span class="c1"># 精简：只保留覆盖新路径的最小集合</span>
+$<span class="w"> </span>afl-tmin<span class="w"> </span>-i<span class="w"> </span>one_crash<span class="w"> </span>-o<span class="w"> </span>min_crash<span class="w"> </span>--<span class="w"> </span>./vuln<span class="w">   </span><span class="c1"># 单个用例最小化</span>
+</code></pre></div>
+
+<p><code>afl-cmin</code> 保留一份最小但覆盖不变的语料集合。<code>afl-tmin</code> 把一个输入裁剪到仍能复现同样行为的最小形式，例如把一段冗余的填充删掉。</p>
+<p>字典用来补充「变异猜不到」的常量。字典文件的格式是每行一个 <code>name="value"</code>：</p>
+<div class="codehilite"><pre><span></span><code>magic="ELF"
+header="AAAA"
+cmd="shell"
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>afl-fuzz<span class="w"> </span>-i<span class="w"> </span><span class="k">in</span><span class="w"> </span>-o<span class="w"> </span>out<span class="w"> </span>-x<span class="w"> </span>dict.txt<span class="w"> </span>--<span class="w"> </span>./vuln
+</code></pre></div>
+
+<p>目标里如果硬编码了 magic bytes、协议头或者命令关键字，字典往往比多跑几小时更有效。</p>
+<h2 id="295-libfuzzer">29.5 libFuzzer：把目标写成函数</h2>
+<p>libFuzzer 是 LLVM 内置的模糊测试引擎，集成方式与 AFL++ 不同：不驱动外部进程，而是要求你把待测逻辑写成一个固定签名的函数，引擎在同一个进程里反复调用它。</p>
+<div class="codehilite"><pre><span></span><code><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdint.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stddef.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdlib.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string.h&gt;</span>
+
+<span class="cm">/* libFuzzer 的入口：data 是本次输入，size 是它的长度 */</span>
+<span class="kt">int</span><span class="w"> </span><span class="nf">LLVMFuzzerTestOneInput</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="o">*</span><span class="n">data</span><span class="p">,</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">size</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">len</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">buf</span><span class="p">;</span>
+
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">size</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">len</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w">              </span><span class="cm">/* 输入太短，直接跳过 */</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="n">memcpy</span><span class="p">(</span><span class="o">&amp;</span><span class="n">len</span><span class="p">,</span><span class="w"> </span><span class="n">data</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">len</span><span class="p">));</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">len</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">1024</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w">              </span><span class="cm">/* 长度不合理，跳过 */</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="cm">/* 真实待测逻辑：把输入当作数据包解析 */</span>
+<span class="w">    </span><span class="n">buf</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">malloc</span><span class="p">(</span><span class="n">len</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">buf</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="nb">NULL</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="n">memcpy</span><span class="p">(</span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="n">data</span><span class="p">,</span><span class="w"> </span><span class="n">len</span><span class="p">);</span>
+<span class="w">    </span><span class="n">free</span><span class="p">(</span><span class="n">buf</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>clang<span class="w"> </span>-g<span class="w"> </span>-O1<span class="w"> </span>-fsanitize<span class="o">=</span>fuzzer,address<span class="w"> </span>-o<span class="w"> </span>fuzzer<span class="w"> </span>fuzzer.c
+$<span class="w"> </span>mkdir<span class="w"> </span>-p<span class="w"> </span>corpus
+$<span class="w"> </span>./fuzzer<span class="w"> </span>corpus/<span class="w">                          </span><span class="c1"># 一直跑到找到崩溃</span>
+$<span class="w"> </span>./fuzzer<span class="w"> </span>-runs<span class="o">=</span><span class="m">1000000</span><span class="w"> </span>corpus/<span class="w">            </span><span class="c1"># 固定执行次数</span>
+$<span class="w"> </span>./fuzzer<span class="w"> </span>-max_len<span class="o">=</span><span class="m">1024</span><span class="w"> </span>-timeout<span class="o">=</span><span class="m">25</span><span class="w"> </span>corpus/
+</code></pre></div>
+
+<p>常用参数：<code>-max_len</code> 限制输入长度，<code>-runs</code> 固定执行次数，<code>-timeout</code> 单次执行的超时（秒），<code>-rss_limit_mb</code> 内存上限，<code>-dict</code> 指定字典，<code>-minimize_crash=1</code> 对崩溃样本做最小化，<code>-merge=1</code> 合并多个语料目录。</p>
+<p>libFuzzer 的最大优点是速度：目标与引擎在同一进程内，省掉了进程创建和上下文切换的开销。</p>
+<p>还有几个值得记住的用法：<code>./fuzzer -merge=1 corpus/</code> 把多个语料目录合并去重，适合长期积累语料；<code>./fuzzer -jobs=4 -workers=4</code> 启用并行；<code>-error_exitcode=1</code> 让发现崩溃时以非零状态退出，便于接进自动化流水线。如果待测逻辑需要全局初始化，可以再实现一个 <code>LLVMFuzzerInitialize</code> 做准备工作。</p>
+<h2 id="296-libfuzzerafl-honggfuzz">29.6 libFuzzer、AFL++ 与 honggfuzz 的差别</h2>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>AFL++</th>
+<th>libFuzzer</th>
+<th>honggfuzz</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>集成方式</td>
+<td>插桩后由命令行驱动</td>
+<td>写成函数并链接进目标</td>
+<td>独立进程运行目标</td>
+</tr>
+<tr>
+<td>是否要改代码</td>
+<td>需要插桩</td>
+<td>需要写包装函数</td>
+<td>不需要</td>
+</tr>
+<tr>
+<td>并行方式</td>
+<td>多实例（-M/-S）</td>
+<td>多进程（-jobs）</td>
+<td>多线程，天然并行</td>
+</tr>
+<tr>
+<td>适用场景</td>
+<td>有源码的命令行程序</td>
+<td>有源码的库函数</td>
+<td>只有二进制或难改的程序</td>
+</tr>
+</tbody>
+</table>
+<p>honggfuzz 的特点是直接以外部进程方式运行目标，不要求目标被插桩；此时它用 ptrace 采样执行情况，覆盖反馈比插桩弱，但在只有二进制时仍然可用。</p>
+<h2 id="297-fuzzing-pwn">29.7 把 fuzzing 用在 pwn 上</h2>
+<p>对 pwn 而言，fuzzing 的价值需要说清楚：<strong>它帮你找到输入，不帮你写利用。</strong></p>
+<p>具体来说：</p>
+<ul>
+<li>适合：解析器、长度校验、边界处理一类的逻辑漏洞。这类程序有明确的输入格式，fuzzer 有机会构造出让程序崩溃的输入。</li>
+<li>不适合：目标是「构造出满足某个条件的输入」而不是「让程序崩溃」时，fuzzing 没有直接意义。堆漏洞（UAF、double free）需要特定时序，随机变异很难命中。</li>
+<li>找到崩溃之后，仍然要人工逆向判断漏洞类型、能否被利用、怎么构造 payload。</li>
+</ul>
+<p>换句话说，fuzzing 是「搜索引擎」，不是「答案」。在 CTF 里，除非题目本身是解析器类的小程序，否则优先级不高。</p>
+<p>更具体地说，适合 fuzzing 的目标通常有三个特征：输入格式明确、有一段解析逻辑、越界或截断的后果是崩溃。不适合的目标则相反：输入是自由文本、逻辑是算术校验，或者漏洞表现为「本该拒绝却接受了」。</p>
+<h2 id="298">29.8 常见坑</h2>
+<ul>
+<li><strong>崩溃去重</strong>：同一个根因可能产生成百上千个崩溃样例。实用做法是按崩溃栈的第一层函数名分组，同一组里挑一个最小的样本、其余归档，再用 <code>afl-tmin</code> 把它们最小化后对比。崩溃数量本身不是成绩指标，能说明「漏洞有几个、分别是什么」才是。</li>
+<li><strong>超时与挂起</strong>：目标太慢或存在死循环时，<code>hangs/</code> 目录会塞满，状态行里的 <code>hang</code> 数字飙升。可以先用 <code>-t</code> 调整超时阈值，或先优化目标。</li>
+<li><strong>路径爆炸</strong>：语料里塞满几乎不改变覆盖的种子，变异效率下降。用 <code>afl-cmin</code> 精简语料，并用 <code>-x</code> 提供字典。</li>
+<li><strong>覆盖为零</strong>：目标没有被插桩，或者插桩被优化掉了。先用 <code>afl-showmap</code> 检查覆盖率。</li>
+<li><strong>把环境问题当成漏洞</strong>：例如 ASan 报 <code>stack-overflow</code> 时，真正的原因往往是无限递归，而不是可利用的栈溢出。</li>
+</ul>
+<blockquote class="callout-tip">
+<p><strong>要点</strong>
+- fuzzing 的产出是「一组能复现问题的输入」，不是「一份利用代码」。
+- 先写好种子语料与字典，覆盖率涨得慢往往不是 fuzzer 不行，而是种子不对。</p>
+</blockquote>
+<h2 id="_1">本章小结</h2>
+<ul>
+<li>覆盖率引导的模糊测试靠「变异加覆盖率反馈」不断逼近新路径，语料维护决定效率上限。</li>
+<li>AFL++ 需要插桩，用 <code>afl-clang-fast</code> 编译，<code>afl-fuzz -i in -o out -- ./vuln</code> 启动，崩溃样例落在 <code>out/crashes/</code>。</li>
+<li><code>afl-cmin</code> 精简语料，<code>afl-tmin</code> 最小化单个用例，字典补充猜不到的常量。</li>
+<li>libFuzzer 要求把逻辑写成 <code>LLVMFuzzerTestOneInput</code>，用 <code>clang -fsanitize=fuzzer,address</code> 编译，同进程执行因而更快。</li>
+<li>honggfuzz 不需要改代码，靠外部进程驱动，覆盖反馈较弱但适合只有二进制的场景。</li>
+<li>对 pwn 来说 fuzzing 只能帮你找输入，判断漏洞类型与可利用性仍要靠人工逆向。</li>
+</ul>
+<h2 id="_2">动手实践</h2>
+<ol>
+<li>写一个带越界的解析程序：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdio.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string.h&gt;</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kt">char</span><span class="w"> </span><span class="n">buf</span><span class="p">[</span><span class="mi">8</span><span class="p">];</span>
+
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">fread</span><span class="p">(</span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">buf</span><span class="p">),</span><span class="w"> </span><span class="n">stdin</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">buf</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"%s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<ol start="2">
+<li>用 AFL++ 插桩并跑一轮：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>afl-clang-fast<span class="w"> </span>-g<span class="w"> </span>-o<span class="w"> </span>fuzzvuln<span class="w"> </span>fuzzvuln.c
+$<span class="w"> </span>mkdir<span class="w"> </span>-p<span class="w"> </span><span class="k">in</span><span class="w"> </span>out
+$<span class="w"> </span><span class="nb">printf</span><span class="w"> </span><span class="s1">'AAAAAAAA'</span><span class="w"> </span>&gt;<span class="w"> </span><span class="k">in</span>/seed1
+$<span class="w"> </span>afl-fuzz<span class="w"> </span>-i<span class="w"> </span><span class="k">in</span><span class="w"> </span>-o<span class="w"> </span>out<span class="w"> </span>--<span class="w"> </span>./fuzzvuln
+</code></pre></div>
+
+<p>观察状态行里的 <code>cov</code> 与 <code>queue</code> 数量，跑到崩溃出现后按 <code>Ctrl-C</code> 停止。</p>
+<ol start="3">
+<li>整理产出：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>ls<span class="w"> </span>out/crashes
+$<span class="w"> </span>afl-tmin<span class="w"> </span>-i<span class="w"> </span>out/crashes/id:0000000000000000000000000000000<span class="w"> </span>-o<span class="w"> </span>min_crash<span class="w"> </span>--<span class="w"> </span>./fuzzvuln
+$<span class="w"> </span>xxd<span class="w"> </span>min_crash
+</code></pre></div>
+
+<ol start="4">
+<li>换成 libFuzzer 写同样的目标：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>clang<span class="w"> </span>-g<span class="w"> </span>-O1<span class="w"> </span>-fsanitize<span class="o">=</span>fuzzer,address<span class="w"> </span>-o<span class="w"> </span>fuzzer<span class="w"> </span>fuzzer.c
+$<span class="w"> </span>./fuzzer<span class="w"> </span>-runs<span class="o">=</span><span class="m">200000</span><span class="w"> </span>corpus/
+</code></pre></div>
+
+<p>比较两者的执行速度差异。
+5. 把同一个程序改成用 <code>-fsanitize=undefined</code> 编译并加上整数溢出，比较 ASan 与 UBSan 报告的差异。</p>
+<div class="pager"><a class="prev" href="ch28-Sanitizer与内存检测.html"><small>上一章</small><b>第 28 章 Sanitizer 与内存检测</b></a><a class="next" href="ch30-Pwntools使用.html"><small>下一章</small><b>第 30 章 pwntools 使用</b></a></div>
+</main>
+<nav class="toc-right">
+<div class="t-h">本页目录</div>
+<a class="lv2" href="#291">29.1 模糊测试的基本原理</a>
+<a class="lv2" href="#292-afl">29.2 AFL++ 的安装与插桩原理</a>
+<a class="lv2" href="#293">29.3 基本用法与输出目录</a>
+<a class="lv2" href="#294-afl-cminafl-tmin">29.4 语料维护：afl-cmin、afl-tmin 与字典</a>
+<a class="lv2" href="#295-libfuzzer">29.5 libFuzzer：把目标写成函数</a>
+<a class="lv2" href="#296-libfuzzerafl-honggfuzz">29.6 libFuzzer、AFL++ 与 honggfuzz 的差别</a>
+<a class="lv2" href="#297-fuzzing-pwn">29.7 把 fuzzing 用在 pwn 上</a>
+<a class="lv2" href="#298">29.8 常见坑</a>
+<a class="lv2" href="#_1">本章小结</a>
+<a class="lv2" href="#_2">动手实践</a>
+</nav>
+</div>
+</div>
+
+<div id="searchPanel"></div>
+<script>window.__SEARCH_INDEX__ = "../search-index.json";</script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

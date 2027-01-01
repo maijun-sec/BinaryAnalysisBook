@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 16 章 其他逻辑类漏洞 | 二进制程序分析与 Pwn 入门</title>
+<meta name="description" content="第 16 章 其他逻辑类漏洞 本章目标 ：把不涉及越界的缺陷单独归类，说明它们如何绕过校验并最终转化为内存破坏。 - 归纳整数截断、符号比较、TOCTOU 竞态、状态机缺陷四类形态。 - 说明自定义分配器的整数溢出如何变成堆破坏。 - 划清逻辑漏洞与内存漏洞的界线，并给出可操作的排查方法。 16.1 逻辑漏洞与内存漏洞">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="btn menu-btn" id="menuBtn" title="目录">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">BP</span><span>二进制程序分析与 Pwn 入门</span></a>
+  <span class="spacer"></span>
+  <div class="searchbox">
+    <input id="searchInput" type="search" placeholder="搜索全书内容…" autocomplete="off">
+    <kbd>Ctrl K</kbd>
+  </div>
+  <a class="btn" href="../figures.html">图示</a>
+  <button class="btn" id="themeBtn" title="切换主题">☾</button>
+</header>
+
+<aside class="sidebar">
+<div class="side-part">开始之前</div>
+<a class="side-link" href="../part0-start/ch00-如何使用这本书.html"><span class="num">00</span>第 0 章 如何使用这本书</a>
+<div class="side-part">第一部分 二进制分析基础</div>
+<a class="side-link" href="../part1-basics/ch01-认识二进制程序.html"><span class="num">01</span>第 1 章 认识二进制程序</a>
+<a class="side-link" href="../part1-basics/ch02-ELF文件格式.html"><span class="num">02</span>第 2 章 ELF 文件格式</a>
+<a class="side-link" href="../part1-basics/ch03-二进制如何被加载.html"><span class="num">03</span>第 3 章 二进制是如何被加载的</a>
+<a class="side-link" href="../part1-basics/ch04-x86-64汇编入门.html"><span class="num">04</span>第 4 章 x86-64 汇编入门</a>
+<a class="side-link" href="../part1-basics/ch05-栈与栈帧.html"><span class="num">05</span>第 5 章 栈与栈帧</a>
+<a class="side-link" href="../part1-basics/ch06-安全编译选项.html"><span class="num">06</span>第 6 章 安全编译选项</a>
+<a class="side-link" href="../part1-basics/ch07-第一次动手分析.html"><span class="num">07</span>第 7 章 第一次动手分析</a>
+<div class="side-part">第二部分 二进制漏洞介绍</div>
+<a class="side-link" href="ch08-内存布局与内存安全.html"><span class="num">08</span>第 8 章 内存布局与内存安全</a>
+<a class="side-link" href="ch09-栈溢出.html"><span class="num">09</span>第 9 章 栈缓冲区溢出</a>
+<a class="side-link" href="ch10-堆漏洞.html"><span class="num">10</span>第 10 章 堆漏洞</a>
+<a class="side-link" href="ch11-整数溢出与回绕.html"><span class="num">11</span>第 11 章 整数溢出与回绕</a>
+<a class="side-link" href="ch12-指针与生命周期问题.html"><span class="num">12</span>第 12 章 指针与对象生命周期</a>
+<a class="side-link" href="ch13-越界访问与off-by-one.html"><span class="num">13</span>第 13 章 越界访问与 off-by-one</a>
+<a class="side-link" href="ch14-格式化字符串漏洞.html"><span class="num">14</span>第 14 章 格式化字符串漏洞</a>
+<a class="side-link" href="ch15-信息泄露.html"><span class="num">15</span>第 15 章 信息泄露</a>
+<a class="side-link active" href="ch16-其他逻辑类漏洞.html"><span class="num">16</span>第 16 章 其他逻辑类漏洞</a>
+<div class="side-part">第三部分 漏洞利用</div>
+<a class="side-link" href="../part3-exploit/ch17-漏洞利用原理.html"><span class="num">17</span>第 17 章 漏洞利用的原理</a>
+<a class="side-link" href="../part3-exploit/ch18-ROP基础.html"><span class="num">18</span>第 18 章 ROP 基础</a>
+<a class="side-link" href="../part3-exploit/ch19-ret2libc与libc泄露.html"><span class="num">19</span>第 19 章 ret2libc 与 libc 泄露</a>
+<a class="side-link" href="../part3-exploit/ch20-GOT-PLT与ret2plt.html"><span class="num">20</span>第 20 章 GOT/PLT 与 ret2plt</a>
+<a class="side-link" href="../part3-exploit/ch21-格式化字符串漏洞利用.html"><span class="num">21</span>第 21 章 格式化字符串漏洞的利用</a>
+<a class="side-link" href="../part3-exploit/ch22-堆利用入门.html"><span class="num">22</span>第 22 章 堆利用入门</a>
+<a class="side-link" href="../part3-exploit/ch23-绕过保护.html"><span class="num">23</span>第 23 章 绕过保护机制</a>
+<a class="side-link" href="../part3-exploit/ch24-SROP与高级技巧.html"><span class="num">24</span>第 24 章 SROP 与进阶技巧</a>
+<a class="side-link" href="../part3-exploit/ch25-one_gadget与实战.html"><span class="num">25</span>第 25 章 one_gadget 与完整实战</a>
+<div class="side-part">第四部分 pwn 工具的使用</div>
+<a class="side-link" href="../part4-tools/ch26-静态分析工具.html"><span class="num">26</span>第 26 章 静态分析工具</a>
+<a class="side-link" href="../part4-tools/ch27-动态分析工具.html"><span class="num">27</span>第 27 章 动态分析工具</a>
+<a class="side-link" href="../part4-tools/ch28-Sanitizer与内存检测.html"><span class="num">28</span>第 28 章 Sanitizer 与内存检测</a>
+<a class="side-link" href="../part4-tools/ch29-模糊测试与自动发现.html"><span class="num">29</span>第 29 章 模糊测试与自动发现</a>
+<a class="side-link" href="../part4-tools/ch30-Pwntools使用.html"><span class="num">30</span>第 30 章 pwntools 使用</a>
+<a class="side-link" href="../part4-tools/ch31-环境搭建与工作流.html"><span class="num">31</span>第 31 章 环境搭建与工作流</a>
+<div class="side-part">第五部分 从入门到进阶</div>
+<a class="side-link" href="../part5-roadmap/ch32-学习路线图.html"><span class="num">32</span>第 32 章 学习路线图</a>
+<a class="side-link" href="../part5-roadmap/ch33-CTF解题工作流.html"><span class="num">33</span>第 33 章 CTF 解题工作流</a>
+<a class="side-link" href="../part5-roadmap/ch34-常用速查表.html"><span class="num">34</span>第 34 章 常用速查表</a>
+<a class="side-link" href="../part5-roadmap/ch35-进阶方向与资源.html"><span class="num">35</span>第 35 章 进阶方向与学习资源</a>
+</aside>
+
+<div class="main">
+<div class="page">
+<main class="content">
+<h1 id="16">第 16 章 其他逻辑类漏洞</h1>
+<blockquote>
+<p><strong>本章目标</strong>：把不涉及越界的缺陷单独归类，说明它们如何绕过校验并最终转化为内存破坏。
+- 归纳整数截断、符号比较、TOCTOU 竞态、状态机缺陷四类形态。
+- 说明自定义分配器的整数溢出如何变成堆破坏。
+- 划清逻辑漏洞与内存漏洞的界线，并给出可操作的排查方法。</p>
+</blockquote>
+<h2 id="161">16.1 逻辑漏洞与内存漏洞的界线</h2>
+<table>
+<thead>
+<tr>
+<th>类型</th>
+<th>定义</th>
+<th>例子</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>内存漏洞</td>
+<td>直接破坏内存，或读取了不该读的内存</td>
+<td>栈溢出、UAF、越界读</td>
+</tr>
+<tr>
+<td>逻辑漏洞</td>
+<td>违反程序意图的判断，使非法操作被放行</td>
+<td>长度校验用错类型、权限检查放在错误的分支</td>
+</tr>
+</tbody>
+</table>
+<p>两者的关系可以这样理解：<strong>逻辑漏洞是通行证，内存漏洞是破坏</strong>。一个长度校验写错了，程序会把越界写当成合法操作；一个权限检查漏了一条路径，攻击者就能读到本不该读的数据。逻辑漏洞很少单独造成损害，它的作用是让内存层面的破坏变得可达。</p>
+<h2 id="162">16.2 整数截断导致的长度校验绕过</h2>
+<p>这是第 11 章讨论过的问题在真实代码里的典型形态：</p>
+<p><img alt="整数溢出、回绕与截断的五种形态" src="../images/14-integer-overflow.svg" /></p>
+<p><strong>图 16-1 这张图里与本章相关的是第三格「截断」与第五格「校验与使用不一致」：长度在某一层被收窄，或者校验与使用不是同一个类型，校验就会形同虚设。</strong></p>
+<p>常见的收窄点有：</p>
+<table>
+<thead>
+<tr>
+<th>收窄位置</th>
+<th>表现</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>网络协议字段</td>
+<td>协议里的长度字段是 16 位，解析后存入 int32 或 uint32</td>
+</tr>
+<tr>
+<td>结构体成员</td>
+<td>结构体里用 uint16_t 存长度，使用时提升成 size_t</td>
+</tr>
+<tr>
+<td>函数参数</td>
+<td>接口声明成 int，实参是 64 位的 size_t</td>
+</tr>
+<tr>
+<td>赋值表达式</td>
+<td>隐式转换没有任何提示，编译告警也不一定报</td>
+</tr>
+</tbody>
+</table>
+<p>排查方法是顺着长度变量看它的每一次转换：哪一步变窄了，校验就可能在那里失效。</p>
+<h2 id="163">16.3 符号比较错误</h2>
+<p>与 11.3 相同，但逻辑类缺陷里更常见的形态是<strong>接口层面的符号问题</strong>：协议解析出的长度用 signed char 或 signed short 承载，一旦解析出负值，后续与无符号类型比较时负数会变成巨大正数。</p>
+<p>修复原则：长度字段一律按无符号类型承载；如果协议里可能出现负值，在解析阶段就显式拒绝，而不是让它流入后面的计算。</p>
+<h2 id="164">16.4 检查逻辑与使用逻辑不一致</h2>
+<p>检查与使用之间如果存在时间窗口，状态就可能在窗口内被改变，这类缺陷称为 TOCTOU（检查时间与使用时间不一致）：</p>
+<div class="codehilite"><pre><span></span><code><span class="cm">/* （片段）漏洞版：检查与使用分离，中间存在替换窗口 */</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdio.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;unistd.h&gt;</span>
+
+<span class="k">static</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">read_secret</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">path</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">fd</span><span class="p">;</span>
+
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">access</span><span class="p">(</span><span class="n">path</span><span class="p">,</span><span class="w"> </span><span class="n">R_OK</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">     </span><span class="cm">/* 检查：此刻 path 是普通文件 */</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="mi">-1</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="cm">/* 窗口：两次调用之间，path 可能已被替换成指向敏感文件的符号链接 */</span>
+<span class="w">    </span><span class="n">fd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">open</span><span class="p">(</span><span class="n">path</span><span class="p">,</span><span class="w"> </span><span class="n">O_RDONLY</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">fd</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">-1</span><span class="p">;</span>
+<span class="w">    </span><span class="cm">/* 读取内容并输出 */</span>
+<span class="w">    </span><span class="n">close</span><span class="p">(</span><span class="n">fd</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>内存层面的 TOCTOU 同样常见：先检查指针非空，随后释放它，最后才使用；或者先检查长度合法，随后缓冲区被重新分配。</p>
+<p>修复思路有两条：一是<strong>把检查与使用合并成一次原子操作</strong>（打开文件用 O_NOFOLLOW，并 fstat 已打开的 fd 来判断类型，而不是另行 stat 路径）；二是<strong>缩短窗口</strong>，例如先取锁再检查再使用。</p>
+<h2 id="165">16.5 状态机与权限校验缺陷</h2>
+<p>程序常有隐含的状态机：未登录、已登录、已授权、已锁定。缺陷通常出现在以下几处：</p>
+<table>
+<thead>
+<tr>
+<th>缺陷形态</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>状态可被直接赋值</td>
+<td>状态字段来自用户输入，用户可以一步跳到目标状态</td>
+</tr>
+<tr>
+<td>校验只覆盖部分路径</td>
+<td>某个分支绕过了权限判断就执行了敏感动作</td>
+</tr>
+<tr>
+<td>校验结果被缓存</td>
+<td>权限变了但缓存仍是旧值</td>
+</tr>
+<tr>
+<td>失败路径不清理</td>
+<td>校验失败后已经产生了副作用</td>
+</tr>
+</tbody>
+</table>
+<p>可靠的写法是「默认拒绝」：所有敏感动作统一走一个检查入口，检查失败直接返回，绝不在个别分支里临时放行。</p>
+<h2 id="166">16.6 自定义内存分配器的整数溢出</h2>
+<p>很多程序会自己实现一个简单分配器，用来控制内存布局。这类实现最容易出整数问题：</p>
+<div class="codehilite"><pre><span></span><code><span class="cm">/* （片段）漏洞版：自定义分配器的长度计算溢出 */</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdlib.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string.h&gt;</span>
+
+<span class="k">struct</span><span class="w"> </span><span class="nc">node</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">struct</span><span class="w"> </span><span class="nc">node</span><span class="w"> </span><span class="o">*</span><span class="n">next</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">char</span><span class="w"> </span><span class="n">data</span><span class="p">[];</span>
+<span class="p">};</span>
+
+<span class="k">static</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">node</span><span class="w"> </span><span class="o">*</span><span class="n">node_alloc</span><span class="p">(</span><span class="kt">size_t</span><span class="w"> </span><span class="n">count</span><span class="p">,</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">elem</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="k">struct</span><span class="w"> </span><span class="nc">node</span><span class="w"> </span><span class="o">*</span><span class="n">n</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">size_t</span><span class="w"> </span><span class="n">total</span><span class="p">;</span>
+
+<span class="w">    </span><span class="n">total</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">count</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">elem</span><span class="p">;</span><span class="w">                 </span><span class="cm">/* 漏洞点：乘法可能回绕 */</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">total</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="o">*</span><span class="n">n</span><span class="p">))</span><span class="w"> </span><span class="n">total</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="o">*</span><span class="n">n</span><span class="p">);</span>
+
+<span class="w">    </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">malloc</span><span class="p">(</span><span class="n">total</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nb">NULL</span><span class="p">;</span>
+<span class="w">    </span><span class="n">n</span><span class="o">-&gt;</span><span class="n">next</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">NULL</span><span class="p">;</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">n</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>当 count 与 elem 都很大时，total 会回绕成一个很小的值，malloc 返回小块，而后续循环按 count 逐个写入，立刻造成堆溢出。此时的根因仍是整数溢出（第 11 章），但后果落在堆上。</p>
+<p>修复：用 __builtin_mul_overflow 检查乘法；分配失败时必须检查返回指针；把「申请多少、写入多少」绑定在同一个变量上。</p>
+<h2 id="167">16.7 命令注入与路径拼接</h2>
+<p>这两类问题同样不是内存破坏，但成因与前面几章一致：<strong>外部输入没有被当作数据处理，而是被当成了代码或路径</strong>。</p>
+<table>
+<thead>
+<tr>
+<th>问题</th>
+<th>成因</th>
+<th>典型形态</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>命令注入</td>
+<td>把输入拼进命令字符串交给 shell</td>
+<td>system("ls " + user)</td>
+</tr>
+<tr>
+<td>路径穿越</td>
+<td>把输入拼进路径且未规范化</td>
+<td>open(dir + "/" + name) 中 name 含 ../</td>
+</tr>
+<tr>
+<td>SQL 注入</td>
+<td>输入被拼进查询语句</td>
+<td>拼接字符串形式的 SQL</td>
+</tr>
+</tbody>
+</table>
+<p>防御要点：调用 execve 一类接口并以参数数组传参，不经过 shell；路径先做规范化再校验，并限制在固定的基目录下；数据库使用参数化查询。</p>
+<h2 id="168">16.8 逻辑漏洞如何转化为内存破坏</h2>
+<p>完整的链条通常长这样：</p>
+<div class="codehilite"><pre><span></span><code>外部输入
+   ↓
+逻辑缺陷：长度校验用错类型 / 权限判断漏分支 / 竞态窗口
+   ↓
+非法长度或非法路径被放行
+   ↓
+越界写 / 越界读 / 释放后使用
+   ↓
+控制流被接管或内存被破坏
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>逻辑缺陷</th>
+<th>绕过的东西</th>
+<th>最终的内存后果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>长度校验与使用类型不一致</td>
+<td>缓冲区容量限制</td>
+<td>越界写</td>
+</tr>
+<tr>
+<td>截断</td>
+<td>长度上限</td>
+<td>越界写</td>
+</tr>
+<tr>
+<td>权限判断漏分支</td>
+<td>访问控制</td>
+<td>越界读或任意读</td>
+</tr>
+<tr>
+<td>状态可被直接赋值</td>
+<td>状态机</td>
+<td>提前触发特权操作</td>
+</tr>
+<tr>
+<td>分配器整数溢出</td>
+<td>分配大小</td>
+<td>堆溢出</td>
+</tr>
+<tr>
+<td>检查与使用不一致</td>
+<td>资源有效性</td>
+<td>释放后使用或类型混淆</td>
+</tr>
+</tbody>
+</table>
+<p>所以审计逻辑缺陷时，最终要问的问题是：<strong>这个缺陷放行之后，程序会做什么越界的操作</strong>。回答不了这个问题，说明这条缺陷还没有被评估清楚。</p>
+<h2 id="169">16.9 排查方法</h2>
+<ol>
+<li><strong>画数据流</strong>：把外部输入当作污点源，追到危险操作（内存写入、内存释放、系统调用、格式化输出）为止，看沿途有哪些判断。</li>
+<li><strong>逐个核对判断的类型</strong>：每个长度、偏移、索引都要确认它的声明类型、比较类型与使用类型一致。</li>
+<li><strong>找不对称</strong>：检查与使用若不在同一处、同一对象、同一时刻，就是高风险点。</li>
+<li><strong>借助工具</strong>：编译器的告警（如 -Wsign-compare、-Wformat-security）、静态分析的污点规则、模糊测试的覆盖率反馈。</li>
+</ol>
+<h2 id="1610">16.10 漏洞版与修复版</h2>
+<div class="codehilite"><pre><span></span><code><span class="cm">/* （片段）漏洞版：检查与使用之间存在窗口 */</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdio.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;fcntl.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;unistd.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;sys/stat.h&gt;</span>
+
+<span class="k">static</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">read_secret</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">path</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="k">struct</span><span class="w"> </span><span class="nc">stat</span><span class="w"> </span><span class="n">st</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">fd</span><span class="p">;</span>
+
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">stat</span><span class="p">(</span><span class="n">path</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">st</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">-1</span><span class="p">;</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">S_ISREG</span><span class="p">(</span><span class="n">st</span><span class="p">.</span><span class="n">st_mode</span><span class="p">))</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">-1</span><span class="p">;</span><span class="w">      </span><span class="cm">/* 检查：路径看起来没问题 */</span>
+
+<span class="w">    </span><span class="n">fd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">open</span><span class="p">(</span><span class="n">path</span><span class="p">,</span><span class="w"> </span><span class="n">O_RDONLY</span><span class="p">);</span><span class="w">                </span><span class="cm">/* 使用：此刻路径可能已被替换 */</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">fd</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">-1</span><span class="p">;</span>
+<span class="w">    </span><span class="n">close</span><span class="p">(</span><span class="n">fd</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code><span class="cm">/* （片段）修复版：打开与检查合并为一次操作 */</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdio.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;fcntl.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;unistd.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;sys/stat.h&gt;</span>
+
+<span class="k">static</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">read_secret</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">path</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="k">struct</span><span class="w"> </span><span class="nc">stat</span><span class="w"> </span><span class="n">st</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">fd</span><span class="p">;</span>
+
+<span class="w">    </span><span class="cm">/* 关键：用 O_NOFOLLOW 打开，不跟随符号链接 */</span>
+<span class="w">    </span><span class="n">fd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">open</span><span class="p">(</span><span class="n">path</span><span class="p">,</span><span class="w"> </span><span class="n">O_RDONLY</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="n">O_NOFOLLOW</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">fd</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">-1</span><span class="p">;</span>
+
+<span class="w">    </span><span class="cm">/* 关键：检查已打开的 fd，而不是重新检查路径 */</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">fstat</span><span class="p">(</span><span class="n">fd</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">st</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">close</span><span class="p">(</span><span class="n">fd</span><span class="p">);</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">-1</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">S_ISREG</span><span class="p">(</span><span class="n">st</span><span class="p">.</span><span class="n">st_mode</span><span class="p">))</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">close</span><span class="p">(</span><span class="n">fd</span><span class="p">);</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">-1</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">    </span><span class="n">close</span><span class="p">(</span><span class="n">fd</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>修复版的关键在于<strong>检查对象从路径换成了已打开的文件描述符</strong>，路径名在打开之后就不再参与判断，替换路径无法绕过检查。</p>
+<h2 id="1611">16.11 常见根因分类</h2>
+<p>把逻辑缺陷的根因归类，排查时按类扫比逐行通读更有效：</p>
+<table>
+<thead>
+<tr>
+<th>根因</th>
+<th>表现</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>隐式转换</td>
+<td>第 11 章的长度截断与符号混淆</td>
+</tr>
+<tr>
+<td>运算符优先级</td>
+<td>a &amp; b == 0 实际是 a &amp; (b == 0)，与直觉不同</td>
+</tr>
+<tr>
+<td>边界条件</td>
+<td>长度为 0 的数组、单元素数组、恰好等于上限的长度</td>
+</tr>
+<tr>
+<td>错误处理顺序</td>
+<td>先产生副作用再校验，或者失败路径没有回滚</td>
+</tr>
+<tr>
+<td>状态与权限</td>
+<td>状态字段可被外部写入，或校验只覆盖了部分分支</td>
+</tr>
+<tr>
+<td>密码与随机数</td>
+<td>用 memcmp 比较口令、用 rand() 生成令牌、时间戳未校验导致重放</td>
+</tr>
+</tbody>
+</table>
+<p>其中密码学随机数与时间戳校验属于业务逻辑层的经典问题：rand() 的输出可被推断，攻击者可以推算下一枚令牌；缺少时间戳与随机数（nonce）校验则允许请求被重放。</p>
+<h2 id="1612">16.12 逻辑缺陷的检查清单</h2>
+<ol>
+<li>每个外部输入进入程序后被转换成什么类型、在哪一层被截断。</li>
+<li>每个长度与索引，校验用的类型与使用时的类型是不是同一个。</li>
+<li>每个校验与它保护的操作，是不是在同一处、同一对象、同一时刻。</li>
+<li>每条失败路径，是否已经产生了不可回滚的副作用。</li>
+<li>每个权限判断，是否覆盖了所有到达敏感操作的路径。</li>
+<li>每个状态字段，是否可能被外部直接赋值。</li>
+<li>每个系统调用参数，是否以参数数组形式传递，而不是拼进命令字符串。</li>
+</ol>
+<p>前四条属于内存安全，后三条属于业务安全，两类都要查。</p>
+<h2 id="_1">本章小结</h2>
+<ul>
+<li>逻辑漏洞本身不越界，它的作用是让非法操作被放行，进而使内存破坏变得可达。</li>
+<li>长度截断与符号比较是最常见的两类逻辑缺陷，排查时逐个核对声明、比较与使用三处类型。</li>
+<li>TOCTOU 的修复思路是合并检查与使用，或缩短窗口。</li>
+<li>状态机与权限缺陷要靠默认拒绝的写法，以及把检查放在真正执行动作的位置。</li>
+<li>自定义分配器里的整数溢出、命令注入与路径穿越，虽然不是内存破坏，但成因同源。</li>
+</ul>
+<h2 id="_2">动手实践</h2>
+<ol>
+<li>在代码里检索所有长度变量，确认其声明类型、比较类型与使用类型完全一致：</li>
+</ol>
+<p><code>bash
+   grep -rnE 'len|size|count|offset' --include='*.c' src/</code></p>
+<ol start="2">
+<li>打开编译器的相关告警，重新编译一遍：</li>
+</ol>
+<p><code>bash
+   gcc -Wall -Wextra -Wsign-compare -Wformat-security -O2 -o app app.c</code></p>
+<ol start="3">
+<li>把第 16.10 节的漏洞版与修复版分别编译运行，用 strace 观察两者的系统调用序列差异：</li>
+</ol>
+<p><code>bash
+   gcc -O0 -g -o toctou_vuln toctou.c
+   strace -f ./toctou_vuln</code></p>
+<ol start="4">
+<li>编译第 16.6 节的自定义分配器示例，用很大的 count 触发乘法回绕，观察实际分配到的字节数：</li>
+</ol>
+<p><code>gdb
+   (gdb) break malloc
+   (gdb) run
+   (gdb) p $rdi</code></p>
+<ol start="5">
+<li>找一份自己项目里的源码，画出从外部输入到内存写入的路径，并标出沿途的每一处判断。</li>
+</ol>
+<div class="pager"><a class="prev" href="ch15-信息泄露.html"><small>上一章</small><b>第 15 章 信息泄露</b></a><a class="next" href="../part3-exploit/ch17-漏洞利用原理.html"><small>下一章</small><b>第 17 章 漏洞利用的原理</b></a></div>
+</main>
+<nav class="toc-right">
+<div class="t-h">本页目录</div>
+<a class="lv2" href="#161">16.1 逻辑漏洞与内存漏洞的界线</a>
+<a class="lv2" href="#162">16.2 整数截断导致的长度校验绕过</a>
+<a class="lv2" href="#163">16.3 符号比较错误</a>
+<a class="lv2" href="#164">16.4 检查逻辑与使用逻辑不一致</a>
+<a class="lv2" href="#165">16.5 状态机与权限校验缺陷</a>
+<a class="lv2" href="#166">16.6 自定义内存分配器的整数溢出</a>
+<a class="lv2" href="#167">16.7 命令注入与路径拼接</a>
+<a class="lv2" href="#168">16.8 逻辑漏洞如何转化为内存破坏</a>
+<a class="lv2" href="#169">16.9 排查方法</a>
+<a class="lv2" href="#1610">16.10 漏洞版与修复版</a>
+<a class="lv2" href="#1611">16.11 常见根因分类</a>
+<a class="lv2" href="#1612">16.12 逻辑缺陷的检查清单</a>
+<a class="lv2" href="#_1">本章小结</a>
+<a class="lv2" href="#_2">动手实践</a>
+</nav>
+</div>
+</div>
+
+<div id="searchPanel"></div>
+<script>window.__SEARCH_INDEX__ = "../search-index.json";</script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

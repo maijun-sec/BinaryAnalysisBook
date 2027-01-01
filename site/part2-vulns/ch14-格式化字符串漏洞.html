@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 14 章 格式化字符串漏洞 | 二进制程序分析与 Pwn 入门</title>
+<meta name="description" content="第 14 章 格式化字符串漏洞 本章目标 ：理解 printf 家族如何把用户输入当作格式串解释，从而获得读取与写入任意内存的能力。 - 说清 %d、%x、%s、%n 的行为与 x86-64 变参参数的传递位置。 - 解释 %s 为什么必须解引用指针，以及 %n 如何完成写入。 - 掌握触发点的识别方法与几项实用的防御">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="btn menu-btn" id="menuBtn" title="目录">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">BP</span><span>二进制程序分析与 Pwn 入门</span></a>
+  <span class="spacer"></span>
+  <div class="searchbox">
+    <input id="searchInput" type="search" placeholder="搜索全书内容…" autocomplete="off">
+    <kbd>Ctrl K</kbd>
+  </div>
+  <a class="btn" href="../figures.html">图示</a>
+  <button class="btn" id="themeBtn" title="切换主题">☾</button>
+</header>
+
+<aside class="sidebar">
+<div class="side-part">开始之前</div>
+<a class="side-link" href="../part0-start/ch00-如何使用这本书.html"><span class="num">00</span>第 0 章 如何使用这本书</a>
+<div class="side-part">第一部分 二进制分析基础</div>
+<a class="side-link" href="../part1-basics/ch01-认识二进制程序.html"><span class="num">01</span>第 1 章 认识二进制程序</a>
+<a class="side-link" href="../part1-basics/ch02-ELF文件格式.html"><span class="num">02</span>第 2 章 ELF 文件格式</a>
+<a class="side-link" href="../part1-basics/ch03-二进制如何被加载.html"><span class="num">03</span>第 3 章 二进制是如何被加载的</a>
+<a class="side-link" href="../part1-basics/ch04-x86-64汇编入门.html"><span class="num">04</span>第 4 章 x86-64 汇编入门</a>
+<a class="side-link" href="../part1-basics/ch05-栈与栈帧.html"><span class="num">05</span>第 5 章 栈与栈帧</a>
+<a class="side-link" href="../part1-basics/ch06-安全编译选项.html"><span class="num">06</span>第 6 章 安全编译选项</a>
+<a class="side-link" href="../part1-basics/ch07-第一次动手分析.html"><span class="num">07</span>第 7 章 第一次动手分析</a>
+<div class="side-part">第二部分 二进制漏洞介绍</div>
+<a class="side-link" href="ch08-内存布局与内存安全.html"><span class="num">08</span>第 8 章 内存布局与内存安全</a>
+<a class="side-link" href="ch09-栈溢出.html"><span class="num">09</span>第 9 章 栈缓冲区溢出</a>
+<a class="side-link" href="ch10-堆漏洞.html"><span class="num">10</span>第 10 章 堆漏洞</a>
+<a class="side-link" href="ch11-整数溢出与回绕.html"><span class="num">11</span>第 11 章 整数溢出与回绕</a>
+<a class="side-link" href="ch12-指针与生命周期问题.html"><span class="num">12</span>第 12 章 指针与对象生命周期</a>
+<a class="side-link" href="ch13-越界访问与off-by-one.html"><span class="num">13</span>第 13 章 越界访问与 off-by-one</a>
+<a class="side-link active" href="ch14-格式化字符串漏洞.html"><span class="num">14</span>第 14 章 格式化字符串漏洞</a>
+<a class="side-link" href="ch15-信息泄露.html"><span class="num">15</span>第 15 章 信息泄露</a>
+<a class="side-link" href="ch16-其他逻辑类漏洞.html"><span class="num">16</span>第 16 章 其他逻辑类漏洞</a>
+<div class="side-part">第三部分 漏洞利用</div>
+<a class="side-link" href="../part3-exploit/ch17-漏洞利用原理.html"><span class="num">17</span>第 17 章 漏洞利用的原理</a>
+<a class="side-link" href="../part3-exploit/ch18-ROP基础.html"><span class="num">18</span>第 18 章 ROP 基础</a>
+<a class="side-link" href="../part3-exploit/ch19-ret2libc与libc泄露.html"><span class="num">19</span>第 19 章 ret2libc 与 libc 泄露</a>
+<a class="side-link" href="../part3-exploit/ch20-GOT-PLT与ret2plt.html"><span class="num">20</span>第 20 章 GOT/PLT 与 ret2plt</a>
+<a class="side-link" href="../part3-exploit/ch21-格式化字符串漏洞利用.html"><span class="num">21</span>第 21 章 格式化字符串漏洞的利用</a>
+<a class="side-link" href="../part3-exploit/ch22-堆利用入门.html"><span class="num">22</span>第 22 章 堆利用入门</a>
+<a class="side-link" href="../part3-exploit/ch23-绕过保护.html"><span class="num">23</span>第 23 章 绕过保护机制</a>
+<a class="side-link" href="../part3-exploit/ch24-SROP与高级技巧.html"><span class="num">24</span>第 24 章 SROP 与进阶技巧</a>
+<a class="side-link" href="../part3-exploit/ch25-one_gadget与实战.html"><span class="num">25</span>第 25 章 one_gadget 与完整实战</a>
+<div class="side-part">第四部分 pwn 工具的使用</div>
+<a class="side-link" href="../part4-tools/ch26-静态分析工具.html"><span class="num">26</span>第 26 章 静态分析工具</a>
+<a class="side-link" href="../part4-tools/ch27-动态分析工具.html"><span class="num">27</span>第 27 章 动态分析工具</a>
+<a class="side-link" href="../part4-tools/ch28-Sanitizer与内存检测.html"><span class="num">28</span>第 28 章 Sanitizer 与内存检测</a>
+<a class="side-link" href="../part4-tools/ch29-模糊测试与自动发现.html"><span class="num">29</span>第 29 章 模糊测试与自动发现</a>
+<a class="side-link" href="../part4-tools/ch30-Pwntools使用.html"><span class="num">30</span>第 30 章 pwntools 使用</a>
+<a class="side-link" href="../part4-tools/ch31-环境搭建与工作流.html"><span class="num">31</span>第 31 章 环境搭建与工作流</a>
+<div class="side-part">第五部分 从入门到进阶</div>
+<a class="side-link" href="../part5-roadmap/ch32-学习路线图.html"><span class="num">32</span>第 32 章 学习路线图</a>
+<a class="side-link" href="../part5-roadmap/ch33-CTF解题工作流.html"><span class="num">33</span>第 33 章 CTF 解题工作流</a>
+<a class="side-link" href="../part5-roadmap/ch34-常用速查表.html"><span class="num">34</span>第 34 章 常用速查表</a>
+<a class="side-link" href="../part5-roadmap/ch35-进阶方向与资源.html"><span class="num">35</span>第 35 章 进阶方向与学习资源</a>
+</aside>
+
+<div class="main">
+<div class="page">
+<main class="content">
+<h1 id="14">第 14 章 格式化字符串漏洞</h1>
+<blockquote>
+<p><strong>本章目标</strong>：理解 printf 家族如何把用户输入当作格式串解释，从而获得读取与写入任意内存的能力。
+- 说清 %d、%x、%s、%n 的行为与 x86-64 变参参数的传递位置。
+- 解释 %s 为什么必须解引用指针，以及 %n 如何完成写入。
+- 掌握触发点的识别方法与几项实用的防御手段。</p>
+</blockquote>
+<h2 id="141">14.1 危害来自哪里：格式串被控制</h2>
+<p>printf 这类函数的第一个参数是<strong>格式串</strong>，后续参数是「按格式串解释」的数据。格式串里的 %d、%s 之类转换说明符会依次去取第 1、第 2 个可变参数。当格式串本身来自用户输入时，用户就等于拿到了「读取甚至写入任意内存」的接口：</p>
+<div class="codehilite"><pre><span></span><code><span class="cm">/* 漏洞版：格式串来自外部输入 */</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdio.h&gt;</span>
+
+<span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">log_line</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">msg</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="n">msg</span><span class="p">);</span><span class="w">          </span><span class="cm">/* 漏洞点：msg 被当作格式串解释 */</span>
+<span class="w">    </span><span class="n">putchar</span><span class="p">(</span><span class="sc">'\n'</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">argc</span><span class="p">,</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">**</span><span class="n">argv</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">argc</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">fprintf</span><span class="p">(</span><span class="n">stderr</span><span class="p">,</span><span class="w"> </span><span class="s">"usage: %s &lt;message&gt;</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">argv</span><span class="p">[</span><span class="mi">0</span><span class="p">]);</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="n">log_line</span><span class="p">(</span><span class="n">argv</span><span class="p">[</span><span class="mi">1</span><span class="p">]);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>对比只有一行的差别：</p>
+<div class="codehilite"><pre><span></span><code><span class="cm">/* （片段）修复版：格式串固定为字面量 */</span>
+<span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">log_line</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">msg</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"%s"</span><span class="p">,</span><span class="w"> </span><span class="n">msg</span><span class="p">);</span><span class="w">    </span><span class="cm">/* 关键：格式串是常量，输入只作为数据 */</span>
+<span class="w">    </span><span class="n">putchar</span><span class="p">(</span><span class="sc">'\n'</span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<h2 id="142">14.2 参数从哪里来</h2>
+<p>x86-64 System V ABI 的调用约定决定了可变参数的落点：格式串放在 rdi，第 1 到第 5 个可变参数依次放在 rsi、rdx、rcx、r8、r9，第 6 个开始从栈上取。</p>
+<p><img alt="格式化字符串漏洞的用法与参数传递" src="../images/16-format-string.svg" /></p>
+<p><strong>图 14-1 这张图要读两处：一是转换说明符与参数位置的对应关系（%1$x 取 rsi，%6$x 取 r9，%7$x 开始进入栈帧，可以拿到 canary）；二是 %s 会把参数当指针解引用、%n 会把已打印字符数写进参数指向的地址，这两条正是读与写能力的来源。</strong></p>
+<table>
+<thead>
+<tr>
+<th>格式</th>
+<th>行为</th>
+<th>能力</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>%d / %u</td>
+<td>按十进制整数打印参数</td>
+<td>读栈上内容</td>
+</tr>
+<tr>
+<td>%x / %p</td>
+<td>按十六进制打印参数</td>
+<td>读栈上内容，得到地址</td>
+</tr>
+<tr>
+<td>%s</td>
+<td>把参数当作指针，解引用后按字符串打印</td>
+<td>读任意内存</td>
+</tr>
+<tr>
+<td>%c</td>
+<td>打印参数的低 8 位</td>
+<td>读</td>
+</tr>
+<tr>
+<td>%n</td>
+<td>把已打印字符数写入参数指向的地址</td>
+<td>写任意内存</td>
+</tr>
+<tr>
+<td>%hn / %hhn</td>
+<td>同上，但分别写 2 字节与 1 字节</td>
+<td>写得更精细</td>
+</tr>
+</tbody>
+</table>
+<p>参数位置是逐个试出来的：先输入一串 %p 观察输出，再按规律定位关心的字段。不同编译选项与不同函数会改变偏移，pwntools 的 fmtstr_payload 可以自动完成定位。</p>
+<h2 id="143-s">14.3 %s 为什么会解引用</h2>
+<p>%s 的语义是「打印参数所指向的字符串」。因此它必须先把参数当成指针，再沿着指针读取直到遇到零字节：</p>
+<ul>
+<li>如果参数的值恰好是受控数据（例如 0x41414141），解引用会访问一个非法地址，进程收到 SIGSEGV。</li>
+<li>如果参数的值恰好是栈上或寄存器里一个<strong>有效的指针</strong>，那么 %s 就会打印出那块内存里的字符串——这就是一次任意读。</li>
+<li>如果参数的值是 0，printf 会打印 (null)，这在 glibc 里是受支持的特例。</li>
+</ul>
+<p>所以 %s 是泄露的常用手段：先用 %p 把栈上的指针值打印出来，再用 %s 按这些指针去读对应内存。</p>
+<h2 id="144-n">14.4 %n 的写入能力</h2>
+<p>%n 不打印任何字符，它把「到目前为止已经打印的字符数」写入参数所指向的地址：</p>
+<table>
+<thead>
+<tr>
+<th>写法</th>
+<th>写入宽度</th>
+<th>典型用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>%n</td>
+<td>int（4 字节）</td>
+<td>写 4 字节</td>
+</tr>
+<tr>
+<td>%hn</td>
+<td>short（2 字节）</td>
+<td>写 2 字节，常用于分段写入</td>
+</tr>
+<tr>
+<td>%hhn</td>
+<td>char（1 字节）</td>
+<td>写 1 字节</td>
+</tr>
+<tr>
+<td>%ln</td>
+<td>long（64 位下 8 字节）</td>
+<td>写 8 字节</td>
+</tr>
+</tbody>
+</table>
+<p>写入的字节数由已打印字符数决定，因此攻击者用 %c 填充出精确的个数，再在合适位置放上 %hn，就能把指定的值分几次写进指定地址。写入的目标地址通常通过 %p 先泄露出来（例如泄露 GOT 表项地址，再用它换算可写位置）。</p>
+<p>需要说明的是：<strong>普通构建下 %n 依然可用</strong>。在启用了 _FORTIFY_SOURCE 的构建里，glibc 会对写入可写内存的 %n 报出 *** %n in writable segment detected *** 并终止进程，因此许多发行版上的程序默认拦掉了最直白的用法，但任意读写能力本身并没有消失。</p>
+<h2 id="145">14.5 触发点识别</h2>
+<table>
+<thead>
+<tr>
+<th>受影响的函数</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>printf、fprintf、vprintf</td>
+<td>标准输出与文件输出</td>
+</tr>
+<tr>
+<td>sprintf、snprintf、vsprintf</td>
+<td>写入缓冲区，同样会解释格式串</td>
+</tr>
+<tr>
+<td>syslog、vsyslog</td>
+<td>系统日志接口，参数来自不可控的场景更多</td>
+</tr>
+<tr>
+<td>err、warn、error、errx</td>
+<td>BSD 风格的错误输出</td>
+</tr>
+</tbody>
+</table>
+<p>排查方法有两条：</p>
+<ol>
+<li><strong>源码检索</strong>：找出所有 printf 家族调用，检查第一个参数是否为字符串字面量。</li>
+<li><strong>编译告警</strong>：GCC 的 -Wformat-security 会对「格式串不是字面量且没有变参」的情况报警：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>gcc<span class="w"> </span>-Wall<span class="w"> </span>-Wformat-security<span class="w"> </span>-Wformat<span class="o">=</span><span class="m">2</span><span class="w"> </span>-c<span class="w"> </span>fmtstr.c
+fmtstr.c:9:13:<span class="w"> </span>warning:<span class="w"> </span>format<span class="w"> </span>not<span class="w"> </span>a<span class="w"> </span>string<span class="w"> </span>literal<span class="w"> </span>and<span class="w"> </span>no<span class="w"> </span>format<span class="w"> </span>arguments<span class="w"> </span><span class="o">[</span>-Wformat-security<span class="o">]</span>
+（示意）
+</code></pre></div>
+
+<p>顺带一提，函数指针调用、回调注册里包一层 printf 也常常被漏掉，静态检查工具在这种情况下比人工检索更可靠。</p>
+<h2 id="146">14.6 防御手段</h2>
+<table>
+<thead>
+<tr>
+<th>手段</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>固定格式串</td>
+<td>一律写成 printf("%s", x)，让输入只能作为数据</td>
+</tr>
+<tr>
+<td>换用字符串函数</td>
+<td>fputs(msg, stdout) 或 puts(msg)，不接受格式串</td>
+</tr>
+<tr>
+<td>限制长度</td>
+<td>printf("%.*s", 23, msg)，精度会截断输出</td>
+</tr>
+<tr>
+<td>禁用 %n</td>
+<td>用编译选项禁止，或改用不接受 %n 的接口</td>
+</tr>
+<tr>
+<td>编译期检查</td>
+<td>-Wformat-security 与 -Wformat=2</td>
+</tr>
+<tr>
+<td>换语言/换库</td>
+<td>C++ 用 std::format 或 fmt 库，参数与格式分离</td>
+</tr>
+</tbody>
+</table>
+<blockquote class="callout-note">
+<p><strong>注意</strong>
+- <strong>%-23s 不是截断</strong>。这里的短横只表示左对齐，字段宽度是最小值，字符串更长时会被完整打印。真正的截断靠精度，也就是 %.23s。
+- 截断只解决输出长度问题，不能替代固定格式串：%n 与 %s 的风险和长度无关。</p>
+</blockquote>
+<h2 id="147">14.7 漏洞版与修复版</h2>
+<div class="codehilite"><pre><span></span><code><span class="cm">/* 漏洞版：把用户输入直接交给 printf */</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdio.h&gt;</span>
+
+<span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">log_line</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">msg</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="n">msg</span><span class="p">);</span><span class="w">              </span><span class="cm">/* 漏洞点 */</span>
+<span class="w">    </span><span class="n">putchar</span><span class="p">(</span><span class="sc">'\n'</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">argc</span><span class="p">,</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">**</span><span class="n">argv</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">argc</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">    </span><span class="n">log_line</span><span class="p">(</span><span class="n">argv</span><span class="p">[</span><span class="mi">1</span><span class="p">]);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code><span class="cm">/* 修复版：格式串固定；需要限长时用精度 */</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdio.h&gt;</span>
+
+<span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">log_line</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">msg</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"%.*s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="mi">23</span><span class="p">,</span><span class="w"> </span><span class="n">msg</span><span class="p">);</span><span class="w">    </span><span class="cm">/* 关键：格式串是常量，且长度被截断 */</span>
+<span class="p">}</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">argc</span><span class="p">,</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">**</span><span class="n">argv</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">argc</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">    </span><span class="n">log_line</span><span class="p">(</span><span class="n">argv</span><span class="p">[</span><span class="mi">1</span><span class="p">]);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>用 pwntools 探测偏移的典型写法（依赖版本大于等于 4.0）：</p>
+<div class="codehilite"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">pwn</span><span class="w"> </span><span class="kn">import</span> <span class="o">*</span>
+
+<span class="n">context</span><span class="o">.</span><span class="n">log_level</span> <span class="o">=</span> <span class="s1">'error'</span>
+<span class="n">p</span> <span class="o">=</span> <span class="n">process</span><span class="p">(</span><span class="s1">'/tmp/fmtstr'</span><span class="p">)</span>
+<span class="n">p</span><span class="o">.</span><span class="n">sendline</span><span class="p">(</span><span class="sa">b</span><span class="s1">'%p.%p.%p.%p.%p.%p.%p.%p'</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">recvline</span><span class="p">())</span>
+</code></pre></div>
+
+<blockquote class="callout-danger">
+<p><strong>延伸</strong>
+- 目标编译选项：-no-pie -fno-stack-protector。
+- 保护开关情况：关闭 ASLR 便于复现；启用栈保护时栈上的 canary 仍需单独泄露。
+- 关键假设：程序把收到的字符串原样交给 printf，且参数偏移在两次运行之间保持不变。</p>
+</blockquote>
+<h2 id="148">14.8 触发点的隐蔽来源</h2>
+<p>真正棘手的不是直接调用 printf(user_input) 的那一处，而是下面这些间接来源：</p>
+<ul>
+<li><strong>包装函数</strong>：日志模块里有一个接收 const char * 的函数，内部调用 printf(msg)，全项目都在用它。</li>
+<li><strong>宏与模板</strong>：用宏拼接日志语句，宏展开后格式串变成了变量。</li>
+<li><strong>第三方库与日志框架</strong>：某些日志接口接受格式串作为参数，传入用户数据等于交出控制权。</li>
+<li><strong>C 与 C++ 混用</strong>：C++ 的流不解释格式串，但同一行代码里只要有一处走了 C 接口的 printf，整条链路就重新变得危险。</li>
+</ul>
+<p>排查时要按「数据从哪里来」来找，而不是按「哪里写着 printf」来找。</p>
+<h2 id="149">14.9 泄露与写入的组合</h2>
+<p>格式串漏洞的完整利用需要两样东西：一个能读出地址的位置，一个能写入指定地址的位置。二者常常由同一个漏洞提供：</p>
+<div class="codehilite"><pre><span></span><code>第 1 步：用 %p 逐个打印栈上的内容
+        找到 canary、某个 libc 指针、某个栈地址
+第 2 步：用 %s 顺着指针读出更多内容（可选）
+第 3 步：用 %n 或 %hn 写入指定地址
+        写入目标通常是 GOT 表项或某个函数指针
+</code></pre></div>
+
+<p>第 3 步的难点有两个：写入的目标地址要知道，已打印字符数要精确。前者靠第 1 步泄露，后者靠先用 %c 填充对齐。这也是格式串漏洞几乎总是以「先泄露、后写入」两步出现的原因。</p>
+<h2 id="1410">14.10 一个安全的日志封装</h2>
+<p>把日志接口收紧一次，可以覆盖全项目的调用点：</p>
+<div class="codehilite"><pre><span></span><code><span class="cm">/* 安全封装：内部固定格式串，不解释任何格式说明符 */</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdio.h&gt;</span>
+
+<span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">log_msg</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">msg</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">msg</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="nb">NULL</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+<span class="w">    </span><span class="n">fputs</span><span class="p">(</span><span class="n">msg</span><span class="p">,</span><span class="w"> </span><span class="n">stdout</span><span class="p">);</span><span class="w">        </span><span class="cm">/* fputs 只输出字符串，不解释格式 */</span>
+<span class="w">    </span><span class="n">fputc</span><span class="p">(</span><span class="sc">'\n'</span><span class="p">,</span><span class="w"> </span><span class="n">stdout</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="n">log_msg</span><span class="p">(</span><span class="s">"hello"</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>要点是：<strong>封装内部不允许出现格式串来自外部输入的调用</strong>，并且对外只暴露 const char * 类型的接口。</p>
+<h2 id="1411">14.11 过滤百分号不是修复方案</h2>
+<p>一种常见的临时做法是过滤输入里的百分号。它不可靠：</p>
+<ul>
+<li>攻击者可能通过多字节编码、Unicode 变体或拼接绕过过滤。</li>
+<li>即使过滤成功，程序仍然把用户数据当作格式串解释，其他转换说明符（例如 %s）依然能读内存。</li>
+<li>过滤规则写在错误的层次：只要有一处调用绕过了同一个封装，漏洞依然存在。</li>
+</ul>
+<p>正确的修复永远是把格式串固定为字面量。过滤最多只能作为纵深防御的补充，不能作为主修复手段。</p>
+<p>顺带说明一个细节：对 %n 的额外限制来自构建期检查而不是 glibc 版本。启用了 _FORTIFY_SOURCE 的构建里，glibc 遇到写入可写内存的 %n 会报出提示并终止进程；普通构建下 %n 依然可以正常写入。</p>
+<h2 id="_1">本章小结</h2>
+<ul>
+<li>格式化字符串漏洞的根因是把外部输入当成了格式串，与 printf 本身无关。</li>
+<li>x86-64 上前 5 个可变参数在寄存器里，第 6 个开始从栈上取，偏移随编译选项变化。</li>
+<li>%s 必须解引用参数，因此既能崩溃也能泄露任意内存；%n 则提供了写入能力。</li>
+<li>同一类问题也出现在 sprintf、snprintf、syslog 等函数上，排查应覆盖整个 printf 家族。</li>
+<li>防御的要点是固定格式串，%-23s 只是左对齐，真正的截断要用精度 %.23s。</li>
+</ul>
+<h2 id="_2">动手实践</h2>
+<ol>
+<li>编译第 14.7 节的两个版本，比较它们的 warning：</li>
+</ol>
+<p><code>bash
+   gcc -Wall -Wformat-security -O0 -o fmt_vuln fmt_vuln.c
+   gcc -Wall -Wformat-security -O0 -o fmt_fixed fmt_fixed.c</code></p>
+<ol start="2">
+<li>用一串 %p 探测参数位置：</li>
+</ol>
+<p><code>bash
+   ./fmt_vuln '%p.%p.%p.%p.%p.%p.%p.%p'</code></p>
+<ol start="3">
+<li>用 %s 观察解引用行为，把参数换成一个不存在的地址，看进程如何终止：</li>
+</ol>
+<p><code>bash
+   ./fmt_vuln '%s'</code></p>
+<ol start="4">
+<li>
+<p>在源码里检索全部 printf 家族调用，逐个确认第一个参数是不是字面量。</p>
+</li>
+<li>
+<p>用 pwntools 的 fmtstr_payload 自动定位偏移，并观察它生成的载荷长度。</p>
+</li>
+</ol>
+<div class="pager"><a class="prev" href="ch13-越界访问与off-by-one.html"><small>上一章</small><b>第 13 章 越界访问与 off-by-one</b></a><a class="next" href="ch15-信息泄露.html"><small>下一章</small><b>第 15 章 信息泄露</b></a></div>
+</main>
+<nav class="toc-right">
+<div class="t-h">本页目录</div>
+<a class="lv2" href="#141">14.1 危害来自哪里：格式串被控制</a>
+<a class="lv2" href="#142">14.2 参数从哪里来</a>
+<a class="lv2" href="#143-s">14.3 %s 为什么会解引用</a>
+<a class="lv2" href="#144-n">14.4 %n 的写入能力</a>
+<a class="lv2" href="#145">14.5 触发点识别</a>
+<a class="lv2" href="#146">14.6 防御手段</a>
+<a class="lv2" href="#147">14.7 漏洞版与修复版</a>
+<a class="lv2" href="#148">14.8 触发点的隐蔽来源</a>
+<a class="lv2" href="#149">14.9 泄露与写入的组合</a>
+<a class="lv2" href="#1410">14.10 一个安全的日志封装</a>
+<a class="lv2" href="#1411">14.11 过滤百分号不是修复方案</a>
+<a class="lv2" href="#_1">本章小结</a>
+<a class="lv2" href="#_2">动手实践</a>
+</nav>
+</div>
+</div>
+
+<div id="searchPanel"></div>
+<script>window.__SEARCH_INDEX__ = "../search-index.json";</script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

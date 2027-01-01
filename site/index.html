@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>二进制程序分析与 Pwn 入门</title>
+<meta name="description" content="从机器码到漏洞利用的中文入门教程">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="btn menu-btn" id="menuBtn" title="目录">☰</button>
+  <a class="brand" href="index.html"><span class="logo">BP</span><span>二进制程序分析与 Pwn 入门</span></a>
+  <span class="spacer"></span>
+  <div class="searchbox">
+    <input id="searchInput" type="search" placeholder="搜索全书内容…" autocomplete="off">
+    <kbd>Ctrl K</kbd>
+  </div>
+  <a class="btn" href="figures.html">图示</a>
+  <button class="btn" id="themeBtn" title="切换主题">☾</button>
+</header>
+
+<aside class="sidebar">
+<div class="side-part">开始之前</div>
+<a class="side-link" href="part0-start/ch00-如何使用这本书.html"><span class="num">00</span>第 0 章 如何使用这本书</a>
+<div class="side-part">第一部分 二进制分析基础</div>
+<a class="side-link" href="part1-basics/ch01-认识二进制程序.html"><span class="num">01</span>第 1 章 认识二进制程序</a>
+<a class="side-link" href="part1-basics/ch02-ELF文件格式.html"><span class="num">02</span>第 2 章 ELF 文件格式</a>
+<a class="side-link" href="part1-basics/ch03-二进制如何被加载.html"><span class="num">03</span>第 3 章 二进制是如何被加载的</a>
+<a class="side-link" href="part1-basics/ch04-x86-64汇编入门.html"><span class="num">04</span>第 4 章 x86-64 汇编入门</a>
+<a class="side-link" href="part1-basics/ch05-栈与栈帧.html"><span class="num">05</span>第 5 章 栈与栈帧</a>
+<a class="side-link" href="part1-basics/ch06-安全编译选项.html"><span class="num">06</span>第 6 章 安全编译选项</a>
+<a class="side-link" href="part1-basics/ch07-第一次动手分析.html"><span class="num">07</span>第 7 章 第一次动手分析</a>
+<div class="side-part">第二部分 二进制漏洞介绍</div>
+<a class="side-link" href="part2-vulns/ch08-内存布局与内存安全.html"><span class="num">08</span>第 8 章 内存布局与内存安全</a>
+<a class="side-link" href="part2-vulns/ch09-栈溢出.html"><span class="num">09</span>第 9 章 栈缓冲区溢出</a>
+<a class="side-link" href="part2-vulns/ch10-堆漏洞.html"><span class="num">10</span>第 10 章 堆漏洞</a>
+<a class="side-link" href="part2-vulns/ch11-整数溢出与回绕.html"><span class="num">11</span>第 11 章 整数溢出与回绕</a>
+<a class="side-link" href="part2-vulns/ch12-指针与生命周期问题.html"><span class="num">12</span>第 12 章 指针与对象生命周期</a>
+<a class="side-link" href="part2-vulns/ch13-越界访问与off-by-one.html"><span class="num">13</span>第 13 章 越界访问与 off-by-one</a>
+<a class="side-link" href="part2-vulns/ch14-格式化字符串漏洞.html"><span class="num">14</span>第 14 章 格式化字符串漏洞</a>
+<a class="side-link" href="part2-vulns/ch15-信息泄露.html"><span class="num">15</span>第 15 章 信息泄露</a>
+<a class="side-link" href="part2-vulns/ch16-其他逻辑类漏洞.html"><span class="num">16</span>第 16 章 其他逻辑类漏洞</a>
+<div class="side-part">第三部分 漏洞利用</div>
+<a class="side-link" href="part3-exploit/ch17-漏洞利用原理.html"><span class="num">17</span>第 17 章 漏洞利用的原理</a>
+<a class="side-link" href="part3-exploit/ch18-ROP基础.html"><span class="num">18</span>第 18 章 ROP 基础</a>
+<a class="side-link" href="part3-exploit/ch19-ret2libc与libc泄露.html"><span class="num">19</span>第 19 章 ret2libc 与 libc 泄露</a>
+<a class="side-link" href="part3-exploit/ch20-GOT-PLT与ret2plt.html"><span class="num">20</span>第 20 章 GOT/PLT 与 ret2plt</a>
+<a class="side-link" href="part3-exploit/ch21-格式化字符串漏洞利用.html"><span class="num">21</span>第 21 章 格式化字符串漏洞的利用</a>
+<a class="side-link" href="part3-exploit/ch22-堆利用入门.html"><span class="num">22</span>第 22 章 堆利用入门</a>
+<a class="side-link" href="part3-exploit/ch23-绕过保护.html"><span class="num">23</span>第 23 章 绕过保护机制</a>
+<a class="side-link" href="part3-exploit/ch24-SROP与高级技巧.html"><span class="num">24</span>第 24 章 SROP 与进阶技巧</a>
+<a class="side-link" href="part3-exploit/ch25-one_gadget与实战.html"><span class="num">25</span>第 25 章 one_gadget 与完整实战</a>
+<div class="side-part">第四部分 pwn 工具的使用</div>
+<a class="side-link" href="part4-tools/ch26-静态分析工具.html"><span class="num">26</span>第 26 章 静态分析工具</a>
+<a class="side-link" href="part4-tools/ch27-动态分析工具.html"><span class="num">27</span>第 27 章 动态分析工具</a>
+<a class="side-link" href="part4-tools/ch28-Sanitizer与内存检测.html"><span class="num">28</span>第 28 章 Sanitizer 与内存检测</a>
+<a class="side-link" href="part4-tools/ch29-模糊测试与自动发现.html"><span class="num">29</span>第 29 章 模糊测试与自动发现</a>
+<a class="side-link" href="part4-tools/ch30-Pwntools使用.html"><span class="num">30</span>第 30 章 pwntools 使用</a>
+<a class="side-link" href="part4-tools/ch31-环境搭建与工作流.html"><span class="num">31</span>第 31 章 环境搭建与工作流</a>
+<div class="side-part">第五部分 从入门到进阶</div>
+<a class="side-link" href="part5-roadmap/ch32-学习路线图.html"><span class="num">32</span>第 32 章 学习路线图</a>
+<a class="side-link" href="part5-roadmap/ch33-CTF解题工作流.html"><span class="num">33</span>第 33 章 CTF 解题工作流</a>
+<a class="side-link" href="part5-roadmap/ch34-常用速查表.html"><span class="num">34</span>第 34 章 常用速查表</a>
+<a class="side-link" href="part5-roadmap/ch35-进阶方向与资源.html"><span class="num">35</span>第 35 章 进阶方向与学习资源</a>
+<div class="side-part">图示</div>
+<a class="side-link" href="figures.html">全部图示索引</a>
+</aside>
+
+<div class="main">
+<section class="hero">
+<h1>二进制程序分析与 Pwn 入门</h1>
+<p class="sub">从机器码到漏洞利用的中文入门教程。全书 31 张自绘技术图、35 章正文、每章都带可运行代码与动手实验。</p>
+<div class="tags">
+<span class="tag">Linux ELF</span>
+<span class="tag">x86-64 汇编</span>
+<span class="tag">栈帧与调用约定</span>
+<span class="tag">漏洞原理</span>
+<span class="tag">ROP 与 ret2libc</span>
+<span class="tag">堆利用入门</span>
+<span class="tag">GDB / pwntools</span>
+<span class="tag">CTF pwn</span>
+</div>
+<div style="margin:0 0 6px"><a class="btn" href="figures.html">查看全部 31 张技术图 →</a></div>
+<div class="card-grid">
+<div class="card"><h3>第一部分 · 基础</h3><p>编译流程、ELF 结构、加载过程、汇编、栈帧、安全编译选项</p></div>
+<div class="card"><h3>第二部分 · 漏洞</h3><p>栈溢出、堆漏洞、整数溢出、指针生命周期、越界、格式化串、信息泄露</p></div>
+<div class="card"><h3>第三部分 · 利用</h3><p>控制流劫持、ROP、ret2libc、GOT/PLT、格式化串利用、堆利用、绕过保护</p></div>
+<div class="card"><h3>第四部分 · 工具</h3><p>静态分析、动态分析、Sanitizer、模糊测试、pwntools、环境搭建</p></div>
+<div class="card"><h3>第五部分 · 进阶</h3><p>学习路线、解题工作流、常用速查表、进阶方向与资源</p></div>
+</div></section>
+<section class="hero" style="padding-top:8px">
+<div class="toc-part">开始之前<span>1 章</span></div>
+<a class="toc-item" href="part0-start/ch00-如何使用这本书.html"><span class="n">0</span><span>第 0 章 如何使用这本书</span></a>
+<div class="toc-part">第一部分 二进制分析基础<span>7 章</span></div>
+<a class="toc-item" href="part1-basics/ch01-认识二进制程序.html"><span class="n">1</span><span>第 1 章 认识二进制程序</span></a>
+<a class="toc-item" href="part1-basics/ch02-ELF文件格式.html"><span class="n">2</span><span>第 2 章 ELF 文件格式</span></a>
+<a class="toc-item" href="part1-basics/ch03-二进制如何被加载.html"><span class="n">3</span><span>第 3 章 二进制是如何被加载的</span></a>
+<a class="toc-item" href="part1-basics/ch04-x86-64汇编入门.html"><span class="n">4</span><span>第 4 章 x86-64 汇编入门</span></a>
+<a class="toc-item" href="part1-basics/ch05-栈与栈帧.html"><span class="n">5</span><span>第 5 章 栈与栈帧</span></a>
+<a class="toc-item" href="part1-basics/ch06-安全编译选项.html"><span class="n">6</span><span>第 6 章 安全编译选项</span></a>
+<a class="toc-item" href="part1-basics/ch07-第一次动手分析.html"><span class="n">7</span><span>第 7 章 第一次动手分析</span></a>
+<div class="toc-part">第二部分 二进制漏洞介绍<span>9 章</span></div>
+<a class="toc-item" href="part2-vulns/ch08-内存布局与内存安全.html"><span class="n">8</span><span>第 8 章 内存布局与内存安全</span></a>
+<a class="toc-item" href="part2-vulns/ch09-栈溢出.html"><span class="n">9</span><span>第 9 章 栈缓冲区溢出</span></a>
+<a class="toc-item" href="part2-vulns/ch10-堆漏洞.html"><span class="n">10</span><span>第 10 章 堆漏洞</span></a>
+<a class="toc-item" href="part2-vulns/ch11-整数溢出与回绕.html"><span class="n">11</span><span>第 11 章 整数溢出与回绕</span></a>
+<a class="toc-item" href="part2-vulns/ch12-指针与生命周期问题.html"><span class="n">12</span><span>第 12 章 指针与对象生命周期</span></a>
+<a class="toc-item" href="part2-vulns/ch13-越界访问与off-by-one.html"><span class="n">13</span><span>第 13 章 越界访问与 off-by-one</span></a>
+<a class="toc-item" href="part2-vulns/ch14-格式化字符串漏洞.html"><span class="n">14</span><span>第 14 章 格式化字符串漏洞</span></a>
+<a class="toc-item" href="part2-vulns/ch15-信息泄露.html"><span class="n">15</span><span>第 15 章 信息泄露</span></a>
+<a class="toc-item" href="part2-vulns/ch16-其他逻辑类漏洞.html"><span class="n">16</span><span>第 16 章 其他逻辑类漏洞</span></a>
+<div class="toc-part">第三部分 漏洞利用<span>9 章</span></div>
+<a class="toc-item" href="part3-exploit/ch17-漏洞利用原理.html"><span class="n">17</span><span>第 17 章 漏洞利用的原理</span></a>
+<a class="toc-item" href="part3-exploit/ch18-ROP基础.html"><span class="n">18</span><span>第 18 章 ROP 基础</span></a>
+<a class="toc-item" href="part3-exploit/ch19-ret2libc与libc泄露.html"><span class="n">19</span><span>第 19 章 ret2libc 与 libc 泄露</span></a>
+<a class="toc-item" href="part3-exploit/ch20-GOT-PLT与ret2plt.html"><span class="n">20</span><span>第 20 章 GOT/PLT 与 ret2plt</span></a>
+<a class="toc-item" href="part3-exploit/ch21-格式化字符串漏洞利用.html"><span class="n">21</span><span>第 21 章 格式化字符串漏洞的利用</span></a>
+<a class="toc-item" href="part3-exploit/ch22-堆利用入门.html"><span class="n">22</span><span>第 22 章 堆利用入门</span></a>
+<a class="toc-item" href="part3-exploit/ch23-绕过保护.html"><span class="n">23</span><span>第 23 章 绕过保护机制</span></a>
+<a class="toc-item" href="part3-exploit/ch24-SROP与高级技巧.html"><span class="n">24</span><span>第 24 章 SROP 与进阶技巧</span></a>
+<a class="toc-item" href="part3-exploit/ch25-one_gadget与实战.html"><span class="n">25</span><span>第 25 章 one_gadget 与完整实战</span></a>
+<div class="toc-part">第四部分 pwn 工具的使用<span>6 章</span></div>
+<a class="toc-item" href="part4-tools/ch26-静态分析工具.html"><span class="n">26</span><span>第 26 章 静态分析工具</span></a>
+<a class="toc-item" href="part4-tools/ch27-动态分析工具.html"><span class="n">27</span><span>第 27 章 动态分析工具</span></a>
+<a class="toc-item" href="part4-tools/ch28-Sanitizer与内存检测.html"><span class="n">28</span><span>第 28 章 Sanitizer 与内存检测</span></a>
+<a class="toc-item" href="part4-tools/ch29-模糊测试与自动发现.html"><span class="n">29</span><span>第 29 章 模糊测试与自动发现</span></a>
+<a class="toc-item" href="part4-tools/ch30-Pwntools使用.html"><span class="n">30</span><span>第 30 章 pwntools 使用</span></a>
+<a class="toc-item" href="part4-tools/ch31-环境搭建与工作流.html"><span class="n">31</span><span>第 31 章 环境搭建与工作流</span></a>
+<div class="toc-part">第五部分 从入门到进阶<span>4 章</span></div>
+<a class="toc-item" href="part5-roadmap/ch32-学习路线图.html"><span class="n">32</span><span>第 32 章 学习路线图</span></a>
+<a class="toc-item" href="part5-roadmap/ch33-CTF解题工作流.html"><span class="n">33</span><span>第 33 章 CTF 解题工作流</span></a>
+<a class="toc-item" href="part5-roadmap/ch34-常用速查表.html"><span class="n">34</span><span>第 34 章 常用速查表</span></a>
+<a class="toc-item" href="part5-roadmap/ch35-进阶方向与资源.html"><span class="n">35</span><span>第 35 章 进阶方向与学习资源</span></a>
+</section>
+</div>
+
+<div id="searchPanel"></div>
+<script>window.__SEARCH_INDEX__ = "search-index.json";</script>
+<script src="assets/app.js"></script>
+</body>
+</html>

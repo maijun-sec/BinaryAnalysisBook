@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 4 章 x86-64 汇编入门 | 二进制程序分析与 Pwn 入门</title>
+<meta name="description" content="第 4 章 x86-64 汇编入门 本章目标 读完本章，你能看懂 objdump 输出的反汇编，并解释每条指令做了什么。 在 Intel 语法与 AT&amp;T 语法之间自由切换，知道 objdump 默认给哪一种 说出 16 个通用寄存器的名称与典型用途 解释 mov、lea、movzx、imul、cmp、test 的语义">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="btn menu-btn" id="menuBtn" title="目录">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">BP</span><span>二进制程序分析与 Pwn 入门</span></a>
+  <span class="spacer"></span>
+  <div class="searchbox">
+    <input id="searchInput" type="search" placeholder="搜索全书内容…" autocomplete="off">
+    <kbd>Ctrl K</kbd>
+  </div>
+  <a class="btn" href="../figures.html">图示</a>
+  <button class="btn" id="themeBtn" title="切换主题">☾</button>
+</header>
+
+<aside class="sidebar">
+<div class="side-part">开始之前</div>
+<a class="side-link" href="../part0-start/ch00-如何使用这本书.html"><span class="num">00</span>第 0 章 如何使用这本书</a>
+<div class="side-part">第一部分 二进制分析基础</div>
+<a class="side-link" href="ch01-认识二进制程序.html"><span class="num">01</span>第 1 章 认识二进制程序</a>
+<a class="side-link" href="ch02-ELF文件格式.html"><span class="num">02</span>第 2 章 ELF 文件格式</a>
+<a class="side-link" href="ch03-二进制如何被加载.html"><span class="num">03</span>第 3 章 二进制是如何被加载的</a>
+<a class="side-link active" href="ch04-x86-64汇编入门.html"><span class="num">04</span>第 4 章 x86-64 汇编入门</a>
+<a class="side-link" href="ch05-栈与栈帧.html"><span class="num">05</span>第 5 章 栈与栈帧</a>
+<a class="side-link" href="ch06-安全编译选项.html"><span class="num">06</span>第 6 章 安全编译选项</a>
+<a class="side-link" href="ch07-第一次动手分析.html"><span class="num">07</span>第 7 章 第一次动手分析</a>
+<div class="side-part">第二部分 二进制漏洞介绍</div>
+<a class="side-link" href="../part2-vulns/ch08-内存布局与内存安全.html"><span class="num">08</span>第 8 章 内存布局与内存安全</a>
+<a class="side-link" href="../part2-vulns/ch09-栈溢出.html"><span class="num">09</span>第 9 章 栈缓冲区溢出</a>
+<a class="side-link" href="../part2-vulns/ch10-堆漏洞.html"><span class="num">10</span>第 10 章 堆漏洞</a>
+<a class="side-link" href="../part2-vulns/ch11-整数溢出与回绕.html"><span class="num">11</span>第 11 章 整数溢出与回绕</a>
+<a class="side-link" href="../part2-vulns/ch12-指针与生命周期问题.html"><span class="num">12</span>第 12 章 指针与对象生命周期</a>
+<a class="side-link" href="../part2-vulns/ch13-越界访问与off-by-one.html"><span class="num">13</span>第 13 章 越界访问与 off-by-one</a>
+<a class="side-link" href="../part2-vulns/ch14-格式化字符串漏洞.html"><span class="num">14</span>第 14 章 格式化字符串漏洞</a>
+<a class="side-link" href="../part2-vulns/ch15-信息泄露.html"><span class="num">15</span>第 15 章 信息泄露</a>
+<a class="side-link" href="../part2-vulns/ch16-其他逻辑类漏洞.html"><span class="num">16</span>第 16 章 其他逻辑类漏洞</a>
+<div class="side-part">第三部分 漏洞利用</div>
+<a class="side-link" href="../part3-exploit/ch17-漏洞利用原理.html"><span class="num">17</span>第 17 章 漏洞利用的原理</a>
+<a class="side-link" href="../part3-exploit/ch18-ROP基础.html"><span class="num">18</span>第 18 章 ROP 基础</a>
+<a class="side-link" href="../part3-exploit/ch19-ret2libc与libc泄露.html"><span class="num">19</span>第 19 章 ret2libc 与 libc 泄露</a>
+<a class="side-link" href="../part3-exploit/ch20-GOT-PLT与ret2plt.html"><span class="num">20</span>第 20 章 GOT/PLT 与 ret2plt</a>
+<a class="side-link" href="../part3-exploit/ch21-格式化字符串漏洞利用.html"><span class="num">21</span>第 21 章 格式化字符串漏洞的利用</a>
+<a class="side-link" href="../part3-exploit/ch22-堆利用入门.html"><span class="num">22</span>第 22 章 堆利用入门</a>
+<a class="side-link" href="../part3-exploit/ch23-绕过保护.html"><span class="num">23</span>第 23 章 绕过保护机制</a>
+<a class="side-link" href="../part3-exploit/ch24-SROP与高级技巧.html"><span class="num">24</span>第 24 章 SROP 与进阶技巧</a>
+<a class="side-link" href="../part3-exploit/ch25-one_gadget与实战.html"><span class="num">25</span>第 25 章 one_gadget 与完整实战</a>
+<div class="side-part">第四部分 pwn 工具的使用</div>
+<a class="side-link" href="../part4-tools/ch26-静态分析工具.html"><span class="num">26</span>第 26 章 静态分析工具</a>
+<a class="side-link" href="../part4-tools/ch27-动态分析工具.html"><span class="num">27</span>第 27 章 动态分析工具</a>
+<a class="side-link" href="../part4-tools/ch28-Sanitizer与内存检测.html"><span class="num">28</span>第 28 章 Sanitizer 与内存检测</a>
+<a class="side-link" href="../part4-tools/ch29-模糊测试与自动发现.html"><span class="num">29</span>第 29 章 模糊测试与自动发现</a>
+<a class="side-link" href="../part4-tools/ch30-Pwntools使用.html"><span class="num">30</span>第 30 章 pwntools 使用</a>
+<a class="side-link" href="../part4-tools/ch31-环境搭建与工作流.html"><span class="num">31</span>第 31 章 环境搭建与工作流</a>
+<div class="side-part">第五部分 从入门到进阶</div>
+<a class="side-link" href="../part5-roadmap/ch32-学习路线图.html"><span class="num">32</span>第 32 章 学习路线图</a>
+<a class="side-link" href="../part5-roadmap/ch33-CTF解题工作流.html"><span class="num">33</span>第 33 章 CTF 解题工作流</a>
+<a class="side-link" href="../part5-roadmap/ch34-常用速查表.html"><span class="num">34</span>第 34 章 常用速查表</a>
+<a class="side-link" href="../part5-roadmap/ch35-进阶方向与资源.html"><span class="num">35</span>第 35 章 进阶方向与学习资源</a>
+</aside>
+
+<div class="main">
+<div class="page">
+<main class="content">
+<h1 id="4-x86-64">第 4 章 x86-64 汇编入门</h1>
+<blockquote>
+<p><strong>本章目标</strong></p>
+<p>读完本章，你能看懂 objdump 输出的反汇编，并解释每条指令做了什么。</p>
+<ul>
+<li>在 Intel 语法与 AT&amp;T 语法之间自由切换，知道 objdump 默认给哪一种</li>
+<li>说出 16 个通用寄存器的名称与典型用途</li>
+<li>解释 mov、lea、movzx、imul、cmp、test 的语义差异</li>
+<li>根据 ZF/CF/SF 判断条件跳转走哪条路</li>
+<li>计算 base + index * scale + disp 形式的有效地址</li>
+<li>用"找 call、找 cmp/jmp、找循环"的套路读一段反汇编</li>
+</ul>
+</blockquote>
+<h2 id="41-objdump-att">4.1 objdump 默认给你的是 AT&amp;T 语法</h2>
+<p>x86-64 有两套主流汇编语法。GNU 工具链默认输出 <strong>AT&amp;T 语法</strong>，而 Intel 语法更接近微软的书写习惯，也是本书统一采用的语法。</p>
+<div class="codehilite"><pre><span></span><code><span class="c1"># 默认：AT&amp;T 语法</span>
+objdump<span class="w"> </span>-d<span class="w"> </span>hello
+<span class="c1"># 切换成 Intel 语法</span>
+objdump<span class="w"> </span>-d<span class="w"> </span>-M<span class="w"> </span>intel<span class="w"> </span>hello
+<span class="c1"># 反汇编器（gdb）里的切换</span>
+<span class="c1"># (gdb) set disassembly-flavor intel</span>
+<span class="c1"># (gdb) disas /r main</span>
+</code></pre></div>
+
+<p>两种语法的对照关系：</p>
+<table>
+<thead>
+<tr>
+<th>含义</th>
+<th>Intel 语法</th>
+<th>AT&amp;T 语法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>寄存器</td>
+<td><code>rax</code></td>
+<td><code>%rax</code></td>
+</tr>
+<tr>
+<td>立即数</td>
+<td><code>mov rax, 1</code></td>
+<td><code>mov $1, %rax</code></td>
+</tr>
+<tr>
+<td>寄存器传值</td>
+<td><code>mov rax, rbx</code></td>
+<td><code>mov %rbx, %rax</code></td>
+</tr>
+<tr>
+<td>内存寻址</td>
+<td><code>mov rax, [rbp-0x28]</code></td>
+<td><code>mov -0x28(%rbp), %rax</code></td>
+</tr>
+<tr>
+<td>操作数顺序</td>
+<td>目的在前</td>
+<td>源在前（与 Intel 相反）</td>
+</tr>
+<tr>
+<td>宽度区分</td>
+<td><code>mov eax</code> / <code>mov ax</code> / <code>mov al</code></td>
+<td>后缀 <code>l</code> / <code>w</code> / <code>b</code></td>
+</tr>
+<tr>
+<td>调用外部函数</td>
+<td><code>call printf</code></td>
+<td><code>call printf@plt</code></td>
+</tr>
+<tr>
+<td>间接调用</td>
+<td><code>call rax</code></td>
+<td><code>call *%rax</code></td>
+</tr>
+</tbody>
+</table>
+<p>三条最容易记错的规则：</p>
+<ol>
+<li><strong>操作数顺序相反</strong>。Intel 的 <code>mov rax, rbx</code> 是"把 rbx 移到 rax"；AT&amp;T 写成 <code>mov %rbx, %rax</code>，源在前、目的在后。</li>
+<li><strong>立即数带 <code>$</code>，寄存器带 <code>%</code></strong>。AT&amp;T 里 <code>$1</code> 是常量，<code>%rax</code> 是寄存器；不带前缀的 <code>1</code> 表示"内存中偏移为 1 的那个字节"。</li>
+<li><strong>内存操作数写成 <code>偏移(基址, 索引, 比例)</code></strong>，顺序与 Intel 的 <code>[基址 + 索引*比例 + 偏移]</code> 正好相反。</li>
+</ol>
+<blockquote class="callout-tip">
+<p><strong>要点</strong></p>
+<p>读反汇编时<strong>先确认语法</strong>，否则每一行都要在脑子里做一次翻译，效率极低。养成习惯：每次反汇编都带 <code>-M intel</code>。</p>
+</blockquote>
+<h2 id="42">4.2 寄存器全景</h2>
+<p>x86-64 有 16 个 64 位通用寄存器，加上 <code>rip</code>、<code>rflags</code> 和两个段寄存器。</p>
+<p><img alt="x86-64 寄存器结构" src="../images/05-x86-registers.svg" /></p>
+<p><strong>图 4-1 通用寄存器的各个位宽与特殊寄存器，重点看 rax/rdx 的隐式用途和 fs 段</strong></p>
+<p>按 System V AMD64 约定，寄存器的分工大致是：</p>
+<table>
+<thead>
+<tr>
+<th>寄存器</th>
+<th>约定角色</th>
+<th>备注</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>rax</td>
+<td>整数返回值第 1 部分</td>
+<td>也用于 syscall 号、乘除隐式操作数</td>
+</tr>
+<tr>
+<td>rbx</td>
+<td>被调用者保存</td>
+<td>用到必须自己保存</td>
+</tr>
+<tr>
+<td>rcx</td>
+<td>被调用者保存之外的一般临时</td>
+<td>shift 指令的隐式计数寄存器</td>
+</tr>
+<tr>
+<td>rdx</td>
+<td>整数返回值第 2 部分</td>
+<td>第 3 个整数参数</td>
+</tr>
+<tr>
+<td>rsi</td>
+<td>第 2 个整数/指针参数</td>
+<td></td>
+</tr>
+<tr>
+<td>rdi</td>
+<td>第 1 个整数/指针参数</td>
+<td></td>
+</tr>
+<tr>
+<td>rbp</td>
+<td>帧指针</td>
+<td>被调用者保存</td>
+</tr>
+<tr>
+<td>rsp</td>
+<td>栈指针</td>
+<td>永远指向当前栈顶</td>
+</tr>
+<tr>
+<td>r8 / r9</td>
+<td>第 6 / 第 7 个整数参数</td>
+<td></td>
+</tr>
+<tr>
+<td>r10 / r11</td>
+<td>临时</td>
+<td></td>
+</tr>
+<tr>
+<td>r12 - r15</td>
+<td>被调用者保存</td>
+<td>用到必须自己保存</td>
+</tr>
+</tbody>
+</table>
+<p>三个特殊寄存器：</p>
+<ul>
+<li><strong>rip</strong>（instruction pointer）：指向<strong>下一条</strong>要执行的指令，不能直接用 <code>mov</code> 写入。x86-64 没有 <code>mov rip, ...</code> 这种指令。</li>
+<li><strong>rflags</strong>：标志寄存器，保存运算结果的状态位。条件跳转就是靠它做判断。</li>
+<li><strong>fs / gs</strong>：段寄存器。x86-64 上 <code>fs:0x28</code> 存放栈保护 canary，全局变量用 <code>mov rax, fs:[0x28]</code> 这样的形式访问。</li>
+</ul>
+<blockquote class="callout-note">
+<p><strong>注意</strong></p>
+<p>"被调用者保存"（callee-saved）意味着：如果被调用函数想用 rbx、rbp、r12~r15，它必须自己 push/pop 保存和恢复。而 rax、rcx、rdx、rsi、rdi、r8~r11 是"调用者保存"，被调用函数可以随意修改，调用者若需要保留原值必须自己备份。</p>
+</blockquote>
+<h2 id="43-movleamovzx">4.3 数据传送：mov、lea、movzx</h2>
+<div class="codehilite"><pre><span></span><code><span class="nf">mov</span><span class="w">  </span><span class="no">rax</span><span class="p">,</span><span class="w"> </span><span class="no">rbx</span><span class="w">            </span><span class="c1">; rax = rbx</span>
+<span class="nf">mov</span><span class="w">  </span><span class="no">rax</span><span class="p">,</span><span class="w"> </span><span class="mi">0x1234</span><span class="w">         </span><span class="c1">; rax = 0x1234</span>
+<span class="nf">mov</span><span class="w">  </span><span class="no">eax</span><span class="p">,</span><span class="w"> </span><span class="mi">0x1234</span><span class="w">         </span><span class="c1">; 只写低 32 位，高 32 位自动清零</span>
+<span class="nf">mov</span><span class="w">  </span><span class="no">DWORD</span><span class="w"> </span><span class="no">PTR</span><span class="w"> </span><span class="p">[</span><span class="no">rbp-0x4</span><span class="p">],</span><span class="w"> </span><span class="no">eax</span><span class="w">   </span><span class="c1">; 把 eax 写入内存</span>
+<span class="nf">mov</span><span class="w">  </span><span class="no">eax</span><span class="p">,</span><span class="w"> </span><span class="no">DWORD</span><span class="w"> </span><span class="no">PTR</span><span class="w"> </span><span class="p">[</span><span class="no">rbp-0x4</span><span class="p">]</span><span class="w">   </span><span class="c1">; 从内存读入 eax</span>
+<span class="nf">mov</span><span class="w">  </span><span class="no">rax</span><span class="p">,</span><span class="w"> </span><span class="no">QWORD</span><span class="w"> </span><span class="no">PTR</span><span class="w"> </span><span class="p">[</span><span class="no">rbp-0x8</span><span class="p">]</span><span class="w">   </span><span class="c1">; 读 8 字节</span>
+</code></pre></div>
+
+<p>写 32 位子寄存器会把高 32 位清零，这是 x86-64 的规定，也是"64 位寄存器是 32 位寄存器的零扩展"这一说法的由来。</p>
+<p><code>lea</code>（load effective address）计算的是<strong>地址</strong>，不是内存里的值：</p>
+<div class="codehilite"><pre><span></span><code><span class="nf">lea</span><span class="w">  </span><span class="no">rax</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="no">rbp-0x28</span><span class="p">]</span><span class="w">     </span><span class="c1">; rax = rbp - 0x28，这只是算地址，不读内存</span>
+<span class="nf">lea</span><span class="w">  </span><span class="no">rax</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="no">rbx</span><span class="err">+</span><span class="no">rcx</span><span class="p">*</span><span class="mi">4</span><span class="err">+</span><span class="mi">8</span><span class="p">]</span><span class="w">  </span><span class="c1">; rax = rbx + rcx*4 + 8</span>
+</code></pre></div>
+
+<p>区别很关键：<code>mov rax, [rbp-0x28]</code> 会去读那块内存（可能页错误），<code>lea rax, [rbp-0x28]</code> 只做算术。<code>lea</code> 在 C 源码里最常见的来源是取局部变量的地址（<code>&amp;buf</code>）。</p>
+<p><code>movzx</code> 做零扩展，<code>movsx</code>/<code>movsxd</code> 做符号扩展：</p>
+<div class="codehilite"><pre><span></span><code><span class="nf">movzx</span><span class="w"> </span><span class="no">eax</span><span class="p">,</span><span class="w"> </span><span class="no">BYTE</span><span class="w"> </span><span class="no">PTR</span><span class="w"> </span><span class="p">[</span><span class="no">rbp-0x1</span><span class="p">]</span><span class="w">   </span><span class="c1">; 取 1 字节，零扩展到 32 位</span>
+<span class="nf">movzx</span><span class="w"> </span><span class="no">eax</span><span class="p">,</span><span class="w"> </span><span class="no">WORD</span><span class="w"> </span><span class="no">PTR</span><span class="w"> </span><span class="p">[</span><span class="no">rbp-0x2</span><span class="p">]</span><span class="w">   </span><span class="c1">; 取 2 字节，零扩展</span>
+<span class="nf">movsxd</span><span class="w"> </span><span class="no">rax</span><span class="p">,</span><span class="w"> </span><span class="no">DWORD</span><span class="w"> </span><span class="no">PTR</span><span class="w"> </span><span class="p">[</span><span class="no">rbp-0x4</span><span class="p">]</span><span class="w">  </span><span class="c1">; 取 4 字节，按符号扩展到 64 位</span>
+</code></pre></div>
+
+<blockquote class="callout-tip">
+<p><strong>要点</strong></p>
+<p><code>mov</code> <strong>不能内存到内存</strong>。要经过一个寄存器中转，这是 x86 编码限制，不是编译器偷懒。</p>
+</blockquote>
+<h2 id="44">4.4 算术与逻辑指令</h2>
+<div class="codehilite"><pre><span></span><code><span class="nf">add</span><span class="w">  </span><span class="no">rax</span><span class="p">,</span><span class="w"> </span><span class="mi">0x10</span><span class="w">           </span><span class="c1">; rax += 0x10</span>
+<span class="nf">sub</span><span class="w">  </span><span class="no">rax</span><span class="p">,</span><span class="w"> </span><span class="mi">0x10</span><span class="w">           </span><span class="c1">; rax -= 0x10</span>
+<span class="nf">imul</span><span class="w"> </span><span class="no">rax</span><span class="p">,</span><span class="w"> </span><span class="no">rbx</span><span class="w">            </span><span class="c1">; rax = rax * rbx（有符号乘法，两操作数形式）</span>
+<span class="nf">xor</span><span class="w">  </span><span class="no">rax</span><span class="p">,</span><span class="w"> </span><span class="no">rax</span><span class="w">            </span><span class="c1">; rax = 0，常用于清零</span>
+<span class="nf">and</span><span class="w">  </span><span class="no">rax</span><span class="p">,</span><span class="w"> </span><span class="mi">0xff</span><span class="w">           </span><span class="c1">; 取低 8 位</span>
+<span class="nf">or</span><span class="w">   </span><span class="no">rax</span><span class="p">,</span><span class="w"> </span><span class="mi">0x10</span><span class="w">           </span><span class="c1">; 按位或</span>
+<span class="nf">cmp</span><span class="w">  </span><span class="no">rax</span><span class="p">,</span><span class="w"> </span><span class="no">rbx</span><span class="w">            </span><span class="c1">; 只设置标志位，不保存结果</span>
+<span class="nf">test</span><span class="w"> </span><span class="no">rax</span><span class="p">,</span><span class="w"> </span><span class="no">rax</span><span class="w">            </span><span class="c1">; 只设置标志位：rax &amp; rax</span>
+</code></pre></div>
+
+<p>三条要点：</p>
+<ol>
+<li><strong><code>imul</code> 的两种形式</strong>。<code>imul rax, rbx</code> 是双操作数形式，结果写回第一个操作数。另有单操作数形式 <code>imul rbx</code>，此时隐含使用 rax，完整的 128 位结果在 <code>rdx:rax</code> 里（高 64 位在 rdx，低 64 位在 rax）。</li>
+<li><strong><code>cmp</code> 和 <code>test</code> 不写回结果</strong>，它们唯一的作用是设置标志位。<code>cmp a, b</code>（Intel 语法）内部做的是 <code>a - b</code>；<code>test a, b</code> 内部做的是 <code>a &amp; b</code>。</li>
+<li><strong>惯用写法</strong>。<code>xor eax, eax</code> 比 <code>mov eax, 0</code> 更短，常用来清零；<code>test eax, eax</code> 比 <code>cmp eax, 0</code> 语义更准确（专门判断是否为零），因为 <code>test</code> 不会做任何减法。</li>
+</ol>
+<blockquote class="callout-note">
+<p><strong>注意</strong></p>
+<p><code>cmp</code> 之后的条件跳转用的是<strong>无符号还是有符号</strong>的判断，完全取决于跳转指令的种类。见下节。</p>
+</blockquote>
+<h2 id="45">4.5 标志位与条件跳转</h2>
+<p>标志位的含义：</p>
+<table>
+<thead>
+<tr>
+<th>标志</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ZF</td>
+<td>结果为零时置 1</td>
+</tr>
+<tr>
+<td>CF</td>
+<td>无符号运算产生进位（加法）或借位（减法）</td>
+</tr>
+<tr>
+<td>SF</td>
+<td>结果的最高位，反映符号</td>
+</tr>
+<tr>
+<td>OF</td>
+<td>有符号溢出</td>
+</tr>
+<tr>
+<td>PF</td>
+<td>结果中"1"的个数为偶</td>
+</tr>
+</tbody>
+</table>
+<p>条件跳转按有符号 / 无符号分成两族：</p>
+<table>
+<thead>
+<tr>
+<th>指令</th>
+<th>条件</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>je / jz</td>
+<td>ZF=1</td>
+<td>等于</td>
+</tr>
+<tr>
+<td>jne / jnz</td>
+<td>ZF=0</td>
+<td>不等于</td>
+</tr>
+<tr>
+<td>jl / jnge</td>
+<td>SF≠OF</td>
+<td>小于（有符号）</td>
+</tr>
+<tr>
+<td>jle / jnle</td>
+<td>ZF=1 或 SF≠OF</td>
+<td>小于等于（有符号）</td>
+</tr>
+<tr>
+<td>jg / jnle</td>
+<td>ZF=0 且 SF=OF</td>
+<td>大于（有符号）</td>
+</tr>
+<tr>
+<td>jge / jnl</td>
+<td>SF=OF</td>
+<td>大于等于（有符号）</td>
+</tr>
+<tr>
+<td>jb / jnae / jc</td>
+<td>CF=1</td>
+<td>低于（无符号）</td>
+</tr>
+<tr>
+<td>jbe / jna</td>
+<td>CF=1 或 ZF=1</td>
+<td>低于等于（无符号）</td>
+</tr>
+<tr>
+<td>ja / jnbe</td>
+<td>CF=0 且 ZF=0</td>
+<td>高于（无符号）</td>
+</tr>
+<tr>
+<td>jae / jnb / jnc</td>
+<td>CF=0</td>
+<td>高于等于（无符号）</td>
+</tr>
+</tbody>
+</table>
+<p><strong>判断用哪种</strong>，取决于数据类型：数组下标、长度这类天然非负的量用无符号比较（<code>jb</code>/<code>ja</code>）；有符号整数用 <code>jl</code>/<code>jg</code>。混用是 C 语言里最经典的一类 bug 来源（负数被当成巨大的无符号数），也是安全分析的重点关注对象。</p>
+<h2 id="46-pushpopcallret">4.6 栈与控制流：push、pop、call、ret</h2>
+<p>x86-64 上，<code>push</code> 把 8 字节压栈，<code>pop</code> 从栈顶弹出 8 字节：</p>
+<div class="codehilite"><pre><span></span><code><span class="nf">push</span><span class="w"> </span><span class="no">rbp</span><span class="w">        </span><span class="c1">; 等价于 rsp -= 8; mov [rsp], rbp</span>
+<span class="nf">pop</span><span class="w">  </span><span class="no">rbp</span><span class="w">        </span><span class="c1">; 等价于 mov rbp, [rsp]; rsp += 8</span>
+</code></pre></div>
+
+<p>栈是<strong>向低地址方向增长</strong>的：<code>push</code> 让 rsp 减小，<code>pop</code> 让 rsp 增大。</p>
+<p><code>call</code> 和 <code>ret</code> 是控制流的核心：</p>
+<div class="codehilite"><pre><span></span><code><span class="nf">call</span><span class="w"> </span><span class="mi">0x1129</span><span class="w">              </span><span class="c1">; 把返回地址（下一条指令的地址）压栈，然后跳到 0x1129</span>
+<span class="nf">call</span><span class="w"> </span><span class="no">rax</span><span class="w">                 </span><span class="c1">; 间接调用，目标是 rax 的值</span>
+<span class="nf">ret</span><span class="w">                      </span><span class="c1">; 从栈顶弹出 8 字节到 rip</span>
+<span class="nf">ret</span><span class="w"> </span><span class="mi">0x10</span><span class="w">                 </span><span class="c1">; 弹出并额外让 rsp += 0x10</span>
+</code></pre></div>
+
+<p>一个函数体的标准形状是：</p>
+<div class="codehilite"><pre><span></span><code><span class="nf">push</span><span class="w"> </span><span class="no">rbp</span><span class="w">            </span><span class="c1">; 保存调用者的 rbp</span>
+<span class="nf">mov</span><span class="w">  </span><span class="no">rbp</span><span class="p">,</span><span class="w"> </span><span class="no">rsp</span><span class="w">       </span><span class="c1">; 建立自己的栈帧</span>
+<span class="nf">sub</span><span class="w">  </span><span class="no">rsp</span><span class="p">,</span><span class="w"> </span><span class="mi">0x20</span><span class="w">      </span><span class="c1">; 预留局部变量空间</span>
+<span class="na">...</span><span class="w">                 </span><span class="c1">; 函数体</span>
+<span class="nf">leave</span><span class="w">               </span><span class="c1">; 等价于 mov rsp, rbp; pop rbp</span>
+<span class="nf">ret</span><span class="w">                 </span><span class="c1">; 返回</span>
+</code></pre></div>
+
+<p>栈帧的详细机制在第 5 章展开。</p>
+<h2 id="47">4.7 内存寻址与有效地址</h2>
+<p>x86-64 的内存操作数统一写成：</p>
+<div class="codehilite"><pre><span></span><code>有效地址 = 基址（base） + 索引（index） × 比例（scale） + 偏移（displacement）
+</code></pre></div>
+
+<ul>
+<li><strong>基址</strong>：可以是 rax、rbx、rbp、rsp、r12~r15 中的任意一个（64 位模式下不能再用 rbp 单独做基址，需要写成 <code>[rbp]</code> 形式）。</li>
+<li><strong>索引</strong>：rax、rcx、rdx、rsi、rdi、r8~r15 中的任意一个，<strong>不能是 rsp</strong>。</li>
+<li><strong>比例</strong>：只能是 1、2、4、8。</li>
+<li><strong>偏移</strong>：一个 8 位或 32 位的立即数，可有可无。</li>
+</ul>
+<p>例如 <code>[rbx + rcx*4 + 8]</code> 对应 AT&amp;T 里的 <code>8(%rbx,%rcx,4)</code>。</p>
+<p>在 C 里，这套机制正好对应"基址指针 + 下标"的形式。假设 <code>int a[10]</code>，<code>a[i]</code> 在 <code>-O0</code> 下经常被编译成 <code>mov eax, DWORD PTR [rbx+rcx*4]</code>，其中 rbx 是数组基址、rcx 是下标。</p>
+<blockquote class="callout-tip">
+<p><strong>要点</strong></p>
+<ul>
+<li>比例只能取 1/2/4/8，所以 <code>a[i]</code>（元素 4 字节）用 scale=4；<code>a[i]</code>（元素 8 字节）用 scale=8。</li>
+<li>偏移可以单独出现（<code>[rbx+8]</code>），也可以和其他部分任意组合。</li>
+<li>看到 <code>rbp</code> 出现在基址位置且带负偏移，基本可以断定那是一个栈上的局部变量。</li>
+</ul>
+</blockquote>
+<h2 id="48">4.8 读反汇编的基本套路</h2>
+<p>面对一段几百行的反汇编，不要逐行硬啃。固定用下面三个动作切入：</p>
+<p><strong>第一步：找函数入口。</strong> objdump 输出中形如 <code>0000000000401126 &lt;main&gt;:</code> 的行就是函数标签。函数末尾通常是 <code>leave; ret</code> 或直接 <code>ret</code>。</p>
+<div class="codehilite"><pre><span></span><code>0000000000401126 &lt;main&gt;:
+  401126:   push   rbp
+  401129:   mov    rbp,rsp
+  40112c:   sub    rsp,0x30
+  ...
+  401165:   leave
+  401166:   ret
+</code></pre></div>
+
+<p><strong>第二步：找 call，画出调用关系。</strong> <code>call</code> 后面带 <code>@plt</code> 的是库函数，标签带地址的是本程序内的函数。顺着调用关系往下看，比顺着地址顺序看有效得多。</p>
+<p><strong>第三步：找 cmp/jmp，定位判断逻辑。</strong> 条件分支的形态固定：</p>
+<div class="codehilite"><pre><span></span><code><span class="nf">mov</span><span class="w">    </span><span class="no">eax</span><span class="p">,</span><span class="w"> </span><span class="no">DWORD</span><span class="w"> </span><span class="no">PTR</span><span class="w"> </span><span class="p">[</span><span class="no">rbp-0x4</span><span class="p">]</span><span class="w">   </span><span class="c1">; 取比较对象</span>
+<span class="nf">cmp</span><span class="w">    </span><span class="no">eax</span><span class="p">,</span><span class="w"> </span><span class="mi">0x10</span><span class="w">                  </span><span class="c1">; 与常量比较</span>
+<span class="nf">jle</span><span class="w">    </span><span class="mi">0x40115a</span><span class="w">                   </span><span class="c1">; 条件跳转</span>
+</code></pre></div>
+
+<p><code>cmp</code> 之后紧跟的跳转就是判断点，跳转目标的地址告诉你"成立时去哪"。</p>
+<p><strong>第四步：找循环。</strong> 循环有两种常见形态：</p>
+<div class="codehilite"><pre><span></span><code><span class="c1">; 形态一：跳转回到前面的地址</span>
+<span class="nl">.LBB0_3:</span>
+<span class="w">  </span><span class="nf">add</span><span class="w">    </span><span class="no">rax</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span>
+<span class="w">  </span><span class="nf">cmp</span><span class="w">    </span><span class="no">rax</span><span class="p">,</span><span class="w"> </span><span class="mi">0x64</span>
+<span class="w">  </span><span class="nf">jne</span><span class="w">    </span><span class="no">.LBB0_3</span>
+
+<span class="c1">; 形态二：使用专门的计数寄存器</span>
+<span class="w">  </span><span class="nf">dec</span><span class="w">    </span><span class="no">rcx</span>
+<span class="w">  </span><span class="nf">jne</span><span class="w">    </span><span class="no">.LBB0_3</span>
+</code></pre></div>
+
+<p><strong>第五步：找数据引用。</strong> <code>lea rax, [rip+0x1234]</code> 形式的 RIP 相对寻址在 PIE 程序里极为常见，objdump 会在注释里直接告诉你目标地址和对应的符号。</p>
+<blockquote class="callout-note">
+<p><strong>注意</strong></p>
+<ul>
+<li>一开始一定看 <code>-O0</code> 的反汇编，它和源码结构一一对应；学会读 <code>-O0</code> 之后再去看 <code>-O2</code>。</li>
+<li>编译器插入的代码（栈保护检查、溢出检测、跳转表）不属于源码里的任何一行，看到它们要能识别出来。</li>
+</ul>
+</blockquote>
+<h2 id="_1">本章小结</h2>
+<ul>
+<li>objdump 默认输出 AT&amp;T 语法，加 <code>-M intel</code> 切成 Intel 语法；两者操作数顺序相反、立即数带 <code>$</code>、寄存器带 <code>%</code>。</li>
+<li>16 个通用寄存器按 System V 约定分工：rdi/rsi/rdx/rcx/r8/r9 传整数参数，rax 放返回值，rbx/rbp/r12~r15 是被调用者保存。</li>
+<li><code>lea</code> 算地址不读内存，<code>movzx</code> 零扩展，<code>movsx</code> 符号扩展；<code>mov</code> 不能内存到内存。</li>
+<li><code>cmp</code>/<code>test</code> 只设置标志位；ZF 看是否为零、CF 看无符号借位、SF 看符号、OF 看有符号溢出。</li>
+<li>条件跳转分有符号（jl/jle/jg/jge）与无符号（jb/jbe/ja/jae）两族，选错就是漏洞。</li>
+<li>有效地址 = 基址 + 索引 × 比例 + 偏移，比例只能取 1/2/4/8。</li>
+<li>读反汇编的套路：找函数入口、找 call 理清调用关系、找 cmp/jmp 定位判断、找跳转回环识别循环。</li>
+</ul>
+<h2 id="_2">动手实践</h2>
+<ol>
+<li>编译一个最小程序并对比两种语法的输出：</li>
+</ol>
+<p><code>bash
+   cat &gt; tiny.c &lt;&lt;'EOF'
+   int add(int a, int b) { return a + b; }
+   int main(void) { return add(1, 2); }
+   EOF
+   gcc -O0 -no-pie -c tiny.c -o tiny.o
+   objdump -d tiny.o
+   objdump -d -M intel tiny.o</code></p>
+<ol start="2">
+<li>找出调用约定里的参数寄存器：</li>
+</ol>
+<p><code>bash
+   cat &gt; args.c &lt;&lt;'EOF'
+   #include &lt;stdio.h&gt;
+   void show(long a, long b, long c, long d, long e, long f, long g) {
+       printf("%ld %ld %ld %ld %ld %ld %ld\n", a, b, c, d, e, f, g);
+   }
+   int main(void) { show(1,2,3,4,5,6,7); return 0; }
+   EOF
+   gcc -O0 -no-pie args.c -o args
+   objdump -d -M intel args | sed -n '/&lt;main&gt;:/,/ret/p'</code></p>
+<ol start="3">
+<li>观察标志位如何决定分支：</li>
+</ol>
+<p><code>bash
+   cat &gt; flags.c &lt;&lt;'EOF'
+   int f(int a, int b) { if (a &lt; b) return 1; return 0; }
+   int g(unsigned a, unsigned b) { if (a &lt; b) return 1; return 0; }
+   EOF
+   gcc -O0 -c flags.c -o flags.o
+   objdump -d -M intel flags.o</code></p>
+<ol start="4">
+<li>练习有效地址计算：</li>
+</ol>
+<p><code>bash
+   cat &gt; addr.c &lt;&lt;'EOF'
+   int sum(int *a, int i) { return a[i]; }
+   EOF
+   gcc -O0 -c addr.c -o addr.o
+   objdump -d -M intel addr.o</code></p>
+<ol start="5">
+<li>用 gdb 单步并观察寄存器变化：</li>
+</ol>
+<p><code>gdb
+   gdb -q args
+   (gdb) set disassembly-flavor intel
+   (gdb) disas main
+   (gdb) break main
+   (gdb) run
+   (gdb) info registers rdi rsi rdx rcx r8 r9
+   (gdb) ni
+   (gdb) info registers rip</code></p>
+<div class="pager"><a class="prev" href="ch03-二进制如何被加载.html"><small>上一章</small><b>第 3 章 二进制是如何被加载的</b></a><a class="next" href="ch05-栈与栈帧.html"><small>下一章</small><b>第 5 章 栈与栈帧</b></a></div>
+</main>
+<nav class="toc-right">
+<div class="t-h">本页目录</div>
+<a class="lv2" href="#41-objdump-att">4.1 objdump 默认给你的是 AT&amp;amp;T 语法</a>
+<a class="lv2" href="#42">4.2 寄存器全景</a>
+<a class="lv2" href="#43-movleamovzx">4.3 数据传送：mov、lea、movzx</a>
+<a class="lv2" href="#44">4.4 算术与逻辑指令</a>
+<a class="lv2" href="#45">4.5 标志位与条件跳转</a>
+<a class="lv2" href="#46-pushpopcallret">4.6 栈与控制流：push、pop、call、ret</a>
+<a class="lv2" href="#47">4.7 内存寻址与有效地址</a>
+<a class="lv2" href="#48">4.8 读反汇编的基本套路</a>
+<a class="lv2" href="#_1">本章小结</a>
+<a class="lv2" href="#_2">动手实践</a>
+</nav>
+</div>
+</div>
+
+<div id="searchPanel"></div>
+<script>window.__SEARCH_INDEX__ = "../search-index.json";</script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

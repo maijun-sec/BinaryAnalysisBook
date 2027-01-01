@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 2 章 ELF 文件格式 | 二进制程序分析与 Pwn 入门</title>
+<meta name="description" content="第 2 章 ELF 文件格式 本章目标 读完本章，你能独立用 readelf 拆解一个可执行文件，并解释每个头字段、每个段的类型、每个节的用途。 说清 ELF 头里 e_type、e_machine、e_entry、e_phoff、e_shoff、e_shnum、e_shstrndx 各是什么 区分 Program H">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="btn menu-btn" id="menuBtn" title="目录">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">BP</span><span>二进制程序分析与 Pwn 入门</span></a>
+  <span class="spacer"></span>
+  <div class="searchbox">
+    <input id="searchInput" type="search" placeholder="搜索全书内容…" autocomplete="off">
+    <kbd>Ctrl K</kbd>
+  </div>
+  <a class="btn" href="../figures.html">图示</a>
+  <button class="btn" id="themeBtn" title="切换主题">☾</button>
+</header>
+
+<aside class="sidebar">
+<div class="side-part">开始之前</div>
+<a class="side-link" href="../part0-start/ch00-如何使用这本书.html"><span class="num">00</span>第 0 章 如何使用这本书</a>
+<div class="side-part">第一部分 二进制分析基础</div>
+<a class="side-link" href="ch01-认识二进制程序.html"><span class="num">01</span>第 1 章 认识二进制程序</a>
+<a class="side-link active" href="ch02-ELF文件格式.html"><span class="num">02</span>第 2 章 ELF 文件格式</a>
+<a class="side-link" href="ch03-二进制如何被加载.html"><span class="num">03</span>第 3 章 二进制是如何被加载的</a>
+<a class="side-link" href="ch04-x86-64汇编入门.html"><span class="num">04</span>第 4 章 x86-64 汇编入门</a>
+<a class="side-link" href="ch05-栈与栈帧.html"><span class="num">05</span>第 5 章 栈与栈帧</a>
+<a class="side-link" href="ch06-安全编译选项.html"><span class="num">06</span>第 6 章 安全编译选项</a>
+<a class="side-link" href="ch07-第一次动手分析.html"><span class="num">07</span>第 7 章 第一次动手分析</a>
+<div class="side-part">第二部分 二进制漏洞介绍</div>
+<a class="side-link" href="../part2-vulns/ch08-内存布局与内存安全.html"><span class="num">08</span>第 8 章 内存布局与内存安全</a>
+<a class="side-link" href="../part2-vulns/ch09-栈溢出.html"><span class="num">09</span>第 9 章 栈缓冲区溢出</a>
+<a class="side-link" href="../part2-vulns/ch10-堆漏洞.html"><span class="num">10</span>第 10 章 堆漏洞</a>
+<a class="side-link" href="../part2-vulns/ch11-整数溢出与回绕.html"><span class="num">11</span>第 11 章 整数溢出与回绕</a>
+<a class="side-link" href="../part2-vulns/ch12-指针与生命周期问题.html"><span class="num">12</span>第 12 章 指针与对象生命周期</a>
+<a class="side-link" href="../part2-vulns/ch13-越界访问与off-by-one.html"><span class="num">13</span>第 13 章 越界访问与 off-by-one</a>
+<a class="side-link" href="../part2-vulns/ch14-格式化字符串漏洞.html"><span class="num">14</span>第 14 章 格式化字符串漏洞</a>
+<a class="side-link" href="../part2-vulns/ch15-信息泄露.html"><span class="num">15</span>第 15 章 信息泄露</a>
+<a class="side-link" href="../part2-vulns/ch16-其他逻辑类漏洞.html"><span class="num">16</span>第 16 章 其他逻辑类漏洞</a>
+<div class="side-part">第三部分 漏洞利用</div>
+<a class="side-link" href="../part3-exploit/ch17-漏洞利用原理.html"><span class="num">17</span>第 17 章 漏洞利用的原理</a>
+<a class="side-link" href="../part3-exploit/ch18-ROP基础.html"><span class="num">18</span>第 18 章 ROP 基础</a>
+<a class="side-link" href="../part3-exploit/ch19-ret2libc与libc泄露.html"><span class="num">19</span>第 19 章 ret2libc 与 libc 泄露</a>
+<a class="side-link" href="../part3-exploit/ch20-GOT-PLT与ret2plt.html"><span class="num">20</span>第 20 章 GOT/PLT 与 ret2plt</a>
+<a class="side-link" href="../part3-exploit/ch21-格式化字符串漏洞利用.html"><span class="num">21</span>第 21 章 格式化字符串漏洞的利用</a>
+<a class="side-link" href="../part3-exploit/ch22-堆利用入门.html"><span class="num">22</span>第 22 章 堆利用入门</a>
+<a class="side-link" href="../part3-exploit/ch23-绕过保护.html"><span class="num">23</span>第 23 章 绕过保护机制</a>
+<a class="side-link" href="../part3-exploit/ch24-SROP与高级技巧.html"><span class="num">24</span>第 24 章 SROP 与进阶技巧</a>
+<a class="side-link" href="../part3-exploit/ch25-one_gadget与实战.html"><span class="num">25</span>第 25 章 one_gadget 与完整实战</a>
+<div class="side-part">第四部分 pwn 工具的使用</div>
+<a class="side-link" href="../part4-tools/ch26-静态分析工具.html"><span class="num">26</span>第 26 章 静态分析工具</a>
+<a class="side-link" href="../part4-tools/ch27-动态分析工具.html"><span class="num">27</span>第 27 章 动态分析工具</a>
+<a class="side-link" href="../part4-tools/ch28-Sanitizer与内存检测.html"><span class="num">28</span>第 28 章 Sanitizer 与内存检测</a>
+<a class="side-link" href="../part4-tools/ch29-模糊测试与自动发现.html"><span class="num">29</span>第 29 章 模糊测试与自动发现</a>
+<a class="side-link" href="../part4-tools/ch30-Pwntools使用.html"><span class="num">30</span>第 30 章 pwntools 使用</a>
+<a class="side-link" href="../part4-tools/ch31-环境搭建与工作流.html"><span class="num">31</span>第 31 章 环境搭建与工作流</a>
+<div class="side-part">第五部分 从入门到进阶</div>
+<a class="side-link" href="../part5-roadmap/ch32-学习路线图.html"><span class="num">32</span>第 32 章 学习路线图</a>
+<a class="side-link" href="../part5-roadmap/ch33-CTF解题工作流.html"><span class="num">33</span>第 33 章 CTF 解题工作流</a>
+<a class="side-link" href="../part5-roadmap/ch34-常用速查表.html"><span class="num">34</span>第 34 章 常用速查表</a>
+<a class="side-link" href="../part5-roadmap/ch35-进阶方向与资源.html"><span class="num">35</span>第 35 章 进阶方向与学习资源</a>
+</aside>
+
+<div class="main">
+<div class="page">
+<main class="content">
+<h1 id="2-elf">第 2 章 ELF 文件格式</h1>
+<blockquote>
+<p><strong>本章目标</strong></p>
+<p>读完本章，你能独立用 readelf 拆解一个可执行文件，并解释每个头字段、每个段的类型、每个节的用途。</p>
+<ul>
+<li>说清 ELF 头里 e_type、e_machine、e_entry、e_phoff、e_shoff、e_shnum、e_shstrndx 各是什么</li>
+<li>区分 Program Header 与 Section Header，知道两者分别服务于谁</li>
+<li>认出 PT_LOAD、PT_INTERP、PT_DYNAMIC、PT_GNU_STACK、PT_GNU_RELRO 五个关键段类型</li>
+<li>说出 .text/.rodata/.data/.bss/.plt/.got/.dynamic/.symtab/.strtab/.interp/.init_array 各自装什么</li>
+<li>读懂符号表与重定位表，知道链接器据此做了什么</li>
+</ul>
+</blockquote>
+<h2 id="21-elf">2.1 ELF 是什么</h2>
+<p>ELF（Executable and Linkable Format，可执行与可链接格式）是 Unix  system's 标准二进制格式，Linux 上的可执行文件、动态库、核心转储、目标文件都是 ELF。它由两部分构成：</p>
+<ul>
+<li><strong>文件头（ELF Header）</strong>：固定在文件最开头，描述文件本身的属性。</li>
+<li><strong>两张表</strong>：Program Header Table（程序头表）和 Section Header Table（节头表），加上它们指向的实际内容。</li>
+</ul>
+<p>一个 64 位 ELF 文件的整体布局是：ELF 头 → Program Header Table → 若干节的内容 → Section Header Table。Program Header Table 和 Section Header Table 本身在文件里通常不连续，中间夹着大量节内容。</p>
+<p><img alt="ELF 文件结构总览" src="../images/02-elf-structure.svg" /></p>
+<p><strong>图 2-1 ELF 文件的内部布局，重点看两个头表的位置和它们各自管辖的区域</strong></p>
+<h2 id="22-elf">2.2 ELF 头：文件的第一张身份证</h2>
+<p>ELF 头在 64 位系统上固定 64 字节。字段含义如下：</p>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>含义</th>
+<th>典型值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>e_ident</td>
+<td>16 字节标识序列</td>
+<td>7f 45 4c 46 ...</td>
+</tr>
+<tr>
+<td>e_type</td>
+<td>文件类型</td>
+<td>ET_DYN / ET_EXEC</td>
+</tr>
+<tr>
+<td>e_machine</td>
+<td>目标架构</td>
+<td>EM_X86_64（值 62）</td>
+</tr>
+<tr>
+<td>e_entry</td>
+<td>程序入口虚拟地址</td>
+<td>如 0x1060</td>
+</tr>
+<tr>
+<td>e_phoff</td>
+<td>程序头表在文件中的偏移</td>
+<td>通常 64</td>
+</tr>
+<tr>
+<td>e_shoff</td>
+<td>节头表在文件中的偏移</td>
+<td>如 0x3608</td>
+</tr>
+<tr>
+<td>e_shnum</td>
+<td>节头表条目数</td>
+<td>如 31</td>
+</tr>
+<tr>
+<td>e_shstrndx</td>
+<td>节名字符串表的下标</td>
+<td>如 30</td>
+</tr>
+</tbody>
+</table>
+<p>e_ident 内部还有几个固定位置的小字段：前 4 字节是魔数 <code>7f "ELF"</code>；第 5 字节 <code>EI_CLASS</code> 取 1 表示 32 位、2 表示 64 位；第 6 字节 <code>EI_DATA</code> 取 1 表示小端、2 表示大端。x86-64 平台是"64 位 + 小端"。</p>
+<p>e_phoff 与 e_shoff 是两个偏移量，不是地址，它们指向的是<strong>文件内的字节位置</strong>。e_shstrndx 指向的节存放着所有节的名字，readelf 显示的那些 <code>.text</code>、<code>.data</code> 就是从这里读出来的字符串。</p>
+<p>实际输出长这样：</p>
+<div class="codehilite"><pre><span></span><code>$ readelf -h hello
+ELF Header:
+  Magic:   7f 45 4c 46 02 01 01 00 00 00 00 00 00 00 00 00
+  Class:                             ELF64
+  Data:                              2's complement, little endian
+  Version:                           1 (current)
+  OS/ABI:                            UNIX - System V
+  ABI Version:                       0
+  Type:                              DYN (Position-Independent Executable file)
+  Machine:                           Advanced Micro Devices X86-64
+  Version:                           0x1
+  Entry point address:               0x1060
+  Start of program headers:          64 (bytes into file)
+  Start of section headers:          13832 (bytes into file)
+  Flags:                             0x0
+  Size of this header:               64 (bytes)
+  Size of program headers:           56 (bytes)
+  Number of program headers:         13
+  Size of section headers:           64 (bytes)
+  Number of section headers:         31
+  Section header string table index: 30
+</code></pre></div>
+
+<blockquote class="callout-tip">
+<p><strong>要点</strong></p>
+<ul>
+<li><code>Type: DYN</code> 不代表它是动态库。PIE 可执行文件同样是 ET_DYN，它和共享库的区别在于是否带 <code>PT_INTERP</code>。</li>
+<li><code>Entry point address</code> 是<strong>虚拟地址</strong>，不是文件偏移，也不是磁盘上的地址。ASLR 存在时它只是个基址加偏移的偏移量。</li>
+</ul>
+</blockquote>
+<h2 id="23-program-header">2.3 Program Header：给操作系统看的段表</h2>
+<p>Program Header 的每一项（<code>Elf64_Phdr</code>，64 位下 56 字节）描述一个<strong>段（segment）</strong>。段是内核视角下的"按权限打包、并要连续映射的一块文件内容"。</p>
+<p>主要字段是 p_type、p_offset、p_vaddr、p_filesz、p_memsz、p_flags、p_align。其中 p_filesz 与 p_memsz 的差值很关键：前者是文件里实际占的字节数，后者是映射后在内存里占的字节数。差值大于 0 的部分（比如 <code>.bss</code>）由内核映射成零页，不占文件空间。</p>
+<p><code>p_flags</code> 是权限位：<code>PF_R</code>(4) 可读、<code>PF_W</code>(2) 可写、<code>PF_X</code>(1) 可执行。内核按这个位给映射的页设置权限。</p>
+<p>必须认识的段类型：</p>
+<table>
+<thead>
+<tr>
+<th>段类型</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PT_LOAD</td>
+<td>一块需要映射进内存的内容，通常权限是 R、E 或 RW</td>
+</tr>
+<tr>
+<td>PT_INTERP</td>
+<td>存放动态链接器路径，指定用哪个解释器加载本程序</td>
+</tr>
+<tr>
+<td>PT_DYNAMIC</td>
+<td>指向 <code>.dynamic</code> 节，是动态链接器的主要输入</td>
+</tr>
+<tr>
+<td>PT_GNU_STACK</td>
+<td>声明栈是否可执行，决定 NX 是否生效</td>
+</tr>
+<tr>
+<td>PT_GNU_RELRO</td>
+<td>标记一个区间，重定位完成后会被 mprotect 成只读</td>
+</tr>
+</tbody>
+</table>
+<p>另有 PT_NOTE（构建信息、ABI 标记）、PT_PHDR（程序头表自身的位置）、PT_GNU_EH_FRAME（异常展开表）、PT_TLS（线程局部存储）等。</p>
+<div class="codehilite"><pre><span></span><code>$ readelf -lW hello
+  Type           Offset             VirtAddr           PhysAddr
+                 FileSiz            MemSiz              Flags  Align
+  PHDR           0x0000000000000040 0x0000000000000040 0x0000000000000040
+                 0x00000000000002d8 0x00000000000002d8  R      0x8
+  INTERP         0x0000000000000318 0x0000000000000318 0x0000000000000318
+                 0x000000000000001c 0x000000000000001c  R      0x1
+      [Requesting program interpreter: /lib64/ld-linux-x86-64.so.2]
+  LOAD           0x0000000000000000 0x0000000000000000 0x0000000000000000
+                 0x0000000000000690 0x0000000000000690 R      0x1000
+  LOAD           0x0000000000000690 0x0000000000000690 0x0000000000000690
+                 0x0000000000000248 0x0000000000000248 R E    0x1000
+  DYNAMIC        0x00000000000006c8 0x00000000000006c8 0x00000000000006c8
+                 0x00000000000000c0 0x00000000000000c0 RW     0x8
+  NOTE           0x0000000000000338 0x0000000000000338 0x0000000000000338
+                 0x0000000000000034 0x0000000000000034 R      0x4
+  GNU_EH_FRAME   0x000000000000036c 0x000000000000036c 0x000000000000036c
+                 0x0000000000000014 0x0000000000000014 R      0x4
+  GNU_STACK      0x0000000000000000 0x0000000000000000 0x0000000000000000
+                 0x0000000000000000 0x0000000000000000 RW     0x10
+  GNU_RELRO      0x00000000000006c8 0x00000000000006c8 0x00000000000006c8
+                 0x00000000000000a0 0x00000000000000a0 R      0x1
+</code></pre></div>
+
+<p>注意最后三行：GNU_STACK 的 Flags 是 <code>RW</code>（没有 X），说明栈不可执行；GNU_RELRO 覆盖了 <code>.dynamic</code> 和 <code>.got</code> 所在的区间。</p>
+<h2 id="24-section-header">2.4 Section Header：给工具看的节表</h2>
+<p>节（section）是按<strong>内容属性</strong>划分的单位。节头（<code>Elf64_Shdr</code>，64 字节）描述每个节的类型、地址、偏移、大小、权限等。</p>
+<p>字段里最需要记住的是：</p>
+<ul>
+<li><code>sh_type</code>：节的内容类型。</li>
+<li><code>sh_flags</code>：权限位，<code>SHF_ALLOC</code>(2) 表示运行时占用内存，<code>SHF_EXECINSTR</code>(4) 表示含可执行代码，<code>SHF_WRITE</code>(1) 表示可写。</li>
+<li><code>sh_addr</code>：运行时虚拟地址；不占内存的节（如 <code>.comment</code>）为 0。</li>
+<li><code>sh_offset</code> / <code>sh_size</code>：在文件中的位置和长度。</li>
+<li><code>sh_link</code> / <code>sh_info</code>：关联信息，例如符号表的 <code>sh_link</code> 指向它用的字符串表。</li>
+</ul>
+<p>常见的 sh_type 取值：<code>SHT_PROGBITS</code>(1)、<code>SHT_SYMTAB</code>(2)、<code>SHT_STRTAB</code>(3)、<code>SHT_RELA</code>(4)、<code>SHT_DYNAMIC</code>(6)、<code>SHT_NOBITS</code>(8)、<code>SHT_DYNSYM</code>(11)、<code>SHT_INIT_ARRAY</code>(14)、<code>SHT_FINI_ARRAY</code>(15)。</p>
+<blockquote class="callout-note">
+<p><strong>注意</strong></p>
+<p><code>SHT_NOBITS</code> 是个特例：这种节在文件里<strong>不占任何字节</strong>，只有内存里的空间。<code>.bss</code> 就是它。readelf 里它的 Offset 和 Size 有值，但文件大小并没有因此增加。</p>
+</blockquote>
+<h2 id="25">2.5 常见节速查</h2>
+<table>
+<thead>
+<tr>
+<th>节名</th>
+<th>内容</th>
+<th>运行时占用内存</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>.text</td>
+<td>机器码（函数体）</td>
+<td>是，可执行</td>
+</tr>
+<tr>
+<td>.rodata</td>
+<td>只读数据：字符串常量、跳转表</td>
+<td>是</td>
+</tr>
+<tr>
+<td>.data</td>
+<td>已初始化的全局/静态变量</td>
+<td>是，可写</td>
+</tr>
+<tr>
+<td>.bss</td>
+<td>未初始化或零初始化的全局变量</td>
+<td>是，可写，不占文件</td>
+</tr>
+<tr>
+<td>.plt / .got</td>
+<td>过程链接表 / 全局偏移表</td>
+<td>是</td>
+</tr>
+<tr>
+<td>.dynamic</td>
+<td>动态链接信息表</td>
+<td>是</td>
+</tr>
+<tr>
+<td>.dynsym / .dynstr</td>
+<td>动态符号表及其字符串表</td>
+<td>是</td>
+</tr>
+<tr>
+<td>.symtab / .strtab</td>
+<td>静态符号表及其字符串表</td>
+<td>否</td>
+</tr>
+<tr>
+<td>.rela.dyn / .rela.plt</td>
+<td>动态重定位表 / PLT 重定位表</td>
+<td>是</td>
+</tr>
+<tr>
+<td>.interp</td>
+<td>动态链接器路径</td>
+<td>是</td>
+</tr>
+<tr>
+<td>.init_array / .fini_array</td>
+<td>构造/析构函数指针数组</td>
+<td>是</td>
+</tr>
+<tr>
+<td>.eh_frame</td>
+<td>异常展开信息</td>
+<td>是</td>
+</tr>
+</tbody>
+</table>
+<p><code>.symtab</code> 和 <code>.strtab</code> 之所以"运行时占用内存 = 否"，是因为它们只服务于链接期和调试期，进程运行并不需要它们留在内存里。内核加载时根本不读节头表。</p>
+<h2 id="26">2.6 符号表与重定位表</h2>
+<p><strong>符号表（.symtab）</strong>里每一条是一个 <code>Elf64_Sym</code>（24 字节）：</p>
+<ul>
+<li><code>st_name</code>：符号名在 <code>.strtab</code> 中的偏移。</li>
+<li><code>st_info</code>：高 4 位是绑定（local / global / weak），低 4 位是类型（NOTYPE / OBJECT / FUNC / SECTION / FILE）。</li>
+<li><code>st_value</code>：符号的值。对函数是地址，对对象是所属节的虚拟地址，对 SECTION 类型是该节的偏移。</li>
+<li><code>st_size</code>：符号占用的字节数。</li>
+<li><code>st_shndx</code>：所属节的序号。</li>
+</ul>
+<p>readelf 用字母表示绑定和类型，例如 <code>FUNC</code>、<code>OBJECT</code>、<code>GLOBAL</code>、<code>WEAK</code>。</p>
+<p><strong>重定位表（.rela.*）</strong>里每条是一个 <code>Elf64_Rela</code>（24 字节）：<code>r_offset</code>（要修改的位置）、<code>r_info</code>（符号索引与重定位类型打包）、<code>r_addend</code>（附加的修正量）。x86-64 的重定位类型里最常见的是 <code>R_X86_64_RELATIVE</code>（相对基址修正）、<code>R_X86_64_GLOB_DAT</code>（填入全局数据地址）、<code>R_X86_64_JUMP_SLOT</code>（PLT 延迟绑定的跳转槽）、<code>R_X86_64_64</code> 与 <code>R_X86_64_PC32</code>（普通地址/相对地址修正）。</p>
+<div class="codehilite"><pre><span></span><code>$ readelf -r hello
+
+Relocation section '.rela.dyn' at offset 0x45c contains 6 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000003df8  0000000000000001 R_X86_64_GLOB_DAT 0000000000000000 __libc_start_main@GLIBC_2.34 + 0
+0000000000003df0  0000000000000001 R_X86_64_GLOB_DAT 0000000000000000 stdout@GLIBC_2.2.5 + 0
+0000000000003e00  0000000000000006 R_X86_64_GLOB_DAT 0000000000000000 __gmon_start__@GLIBC_2.2.5 + 0
+...
+</code></pre></div>
+
+<p>重定位的 <code>Offset</code> 列指向的是 <strong>GOT 表项的位置</strong>，不是指令的位置。链接器把符号解析结果写进这些位置，程序运行时才能通过 GOT 找到真实的函数地址。</p>
+<h2 id="27-vs">2.7 节 vs 段：最容易搞混的一对概念</h2>
+<p>一句话概括：</p>
+<ul>
+<li><strong>段（segment）是给内核看的</strong>：决定文件里哪些字节被映射到内存的什么位置、带什么权限。内核只读 Program Header Table。</li>
+<li><strong>节（section）是给链接器和工具看的</strong>：按内容属性把文件分类组织，方便定位"代码在哪""常量在哪""符号在哪"。链接器、objdump、readelf 依赖它，进程运行不依赖它。</li>
+</ul>
+<p>两者的关系是<strong>多对多</strong>：多个节可以被合并进同一个 LOAD 段（例如 <code>.text</code> 和 <code>.rodata</code> 常被放进同一个 R+E 段），一个 LOAD 段里也可能包含若干个不连续的节。段的粒度受页大小和对齐约束，节的粒度由内容决定。</p>
+<blockquote class="callout-tip">
+<p><strong>要点</strong></p>
+<ul>
+<li>静态分析找函数地址，用节表；动态调试找内存权限，用段表。</li>
+<li><code>.bss</code> 在节表里有大小，在文件里却不存在；用 <code>ls -l</code> 看文件大小和 <code>readelf -S</code> 看 <code>.bss</code> 大小，结果对不上是正常的。</li>
+</ul>
+</blockquote>
+<h2 id="28-readelf-objdump">2.8 readelf 与 objdump 实操</h2>
+<div class="codehilite"><pre><span></span><code><span class="c1"># 文件头：类型、架构、入口地址</span>
+readelf<span class="w"> </span>-h<span class="w"> </span>hello
+<span class="c1"># 程序头（段表）</span>
+readelf<span class="w"> </span>-l<span class="w"> </span>hello
+readelf<span class="w"> </span>-lW<span class="w"> </span>hello<span class="w">            </span><span class="c1"># -W 宽格式，不截断</span>
+<span class="c1"># 节头（节表）</span>
+readelf<span class="w"> </span>-S<span class="w"> </span>hello
+<span class="c1"># 符号表（-s 包含 .symtab 与 .dynsym）</span>
+readelf<span class="w"> </span>-s<span class="w"> </span>hello
+<span class="c1"># 重定位表</span>
+readelf<span class="w"> </span>-r<span class="w"> </span>hello
+<span class="c1"># 动态节：依赖的库、绑定信息</span>
+readelf<span class="w"> </span>-d<span class="w"> </span>hello
+<span class="c1"># 注释段（构建信息）</span>
+readelf<span class="w"> </span>-n<span class="w"> </span>hello
+
+<span class="c1"># objdump 视角</span>
+objdump<span class="w"> </span>-f<span class="w"> </span>hello<span class="w">             </span><span class="c1"># 文件头摘要</span>
+objdump<span class="w"> </span>-h<span class="w"> </span>hello<span class="w">             </span><span class="c1"># 节头</span>
+objdump<span class="w"> </span>-x<span class="w"> </span>hello<span class="w">             </span><span class="c1"># 全部头信息</span>
+objdump<span class="w"> </span>-d<span class="w"> </span>hello<span class="w">             </span><span class="c1"># 反汇编 .text</span>
+objdump<span class="w"> </span>-D<span class="w"> </span>hello<span class="w">             </span><span class="c1"># 反汇编所有含代码的节</span>
+objdump<span class="w"> </span>-s<span class="w"> </span>-j<span class="w"> </span>.rodata<span class="w"> </span>hello<span class="w">  </span><span class="c1"># 十六进制转储某个节</span>
+</code></pre></div>
+
+<p>常用组合拳：先用 <code>readelf -h</code> 确认类型和入口，再用 <code>readelf -S</code> 找到 <code>.text</code> 的地址和大小，最后用 <code>objdump -d --start-address=... --stop-address=...</code> 只反汇编关心的那一段。</p>
+<div class="codehilite"><pre><span></span><code>objdump<span class="w"> </span>-d<span class="w"> </span>-M<span class="w"> </span>intel<span class="w"> </span>--start-address<span class="o">=</span>0x1060<span class="w"> </span>--stop-address<span class="o">=</span>0x1080<span class="w"> </span>hello
+</code></pre></div>
+
+<h2 id="_1">本章小结</h2>
+<ul>
+<li>ELF 由文件头加 Program Header Table、Section Header Table 两张表构成，整体布局是 ELF 头、程序头表、节内容、节头表。</li>
+<li>ELF 头的关键字段是 e_type、e_machine、e_entry、e_phoff、e_shoff、e_shnum、e_shstrndx；e_entry 是虚拟地址，e_phoff/e_shoff 是文件偏移。</li>
+<li>段服务于内核，节服务于工具；一个 LOAD 段里往往装着多个节，节的划分不受页对齐限制。</li>
+<li>PT_LOAD 决定映射，PT_INTERP 指定动态链接器，PT_DYNAMIC 指向动态信息，PT_GNU_STACK 决定栈是否可执行，PT_GNU_RELRO 标记只读化区间。</li>
+<li><code>.symtab</code>/<code>.strtab</code> 供链接与调试，<code>.dynsym</code>/<code>.dynstr</code> 是运行时动态链接器必需的，strip 不会删后者。</li>
+<li>重定位表记录"哪个位置的什么字节要按什么方式修改"，链接器靠它把占位变成真实地址。</li>
+</ul>
+<h2 id="_2">动手实践</h2>
+<ol>
+<li>编译一个带全局变量、字符串常量和静态函数的程序，并生成带调试信息的版本：</li>
+</ol>
+<p><code>bash
+   cat &gt; elf_demo.c &lt;&lt;'EOF'
+   #include &lt;stdio.h&gt;
+   int g_counter = 0;
+   const char *g_msg = "hello elf";
+   static int helper(int v) { return v * 2; }
+   int main(void) {
+       g_counter = helper(21);
+       printf("%s %d\n", g_msg, g_counter);
+       return 0;
+   }
+   EOF
+   gcc -g -O0 elf_demo.c -o elf_demo</code></p>
+<ol start="2">
+<li>把文件头、两张表都看一遍：</li>
+</ol>
+<p><code>bash
+   readelf -h elf_demo
+   readelf -lW elf_demo
+   readelf -SW elf_demo</code></p>
+<ol start="3">
+<li>找出 <code>.bss</code> 的大小，并解释为什么文件大小没有因此变大：</li>
+</ol>
+<p><code>bash
+   readelf -SW elf_demo | grep -E "\.bss|\.data"
+   ls -l elf_demo</code></p>
+<ol start="4">
+<li>对比静态符号表和动态符号表：</li>
+</ol>
+<p><code>bash
+   readelf -sW elf_demo | grep -E "FUNC" | head -20
+   readelf --dyn-syms -W elf_demo</code></p>
+<ol start="5">
+<li>观察 strip 之后的变化，以及动态链接必需节是否还在：</li>
+</ol>
+<p><code>bash
+   cp elf_demo elf_demo_stripped
+   strip --strip-all elf_demo_stripped
+   readelf -SW elf_demo_stripped | grep -E "symtab|strtab|dynsym|dynstr"
+   readelf -h elf_demo_stripped | grep "Number of section headers"</code></p>
+<div class="pager"><a class="prev" href="ch01-认识二进制程序.html"><small>上一章</small><b>第 1 章 认识二进制程序</b></a><a class="next" href="ch03-二进制如何被加载.html"><small>下一章</small><b>第 3 章 二进制是如何被加载的</b></a></div>
+</main>
+<nav class="toc-right">
+<div class="t-h">本页目录</div>
+<a class="lv2" href="#21-elf">2.1 ELF 是什么</a>
+<a class="lv2" href="#22-elf">2.2 ELF 头：文件的第一张身份证</a>
+<a class="lv2" href="#23-program-header">2.3 Program Header：给操作系统看的段表</a>
+<a class="lv2" href="#24-section-header">2.4 Section Header：给工具看的节表</a>
+<a class="lv2" href="#25">2.5 常见节速查</a>
+<a class="lv2" href="#26">2.6 符号表与重定位表</a>
+<a class="lv2" href="#27-vs">2.7 节 vs 段：最容易搞混的一对概念</a>
+<a class="lv2" href="#28-readelf-objdump">2.8 readelf 与 objdump 实操</a>
+<a class="lv2" href="#_1">本章小结</a>
+<a class="lv2" href="#_2">动手实践</a>
+</nav>
+</div>
+</div>
+
+<div id="searchPanel"></div>
+<script>window.__SEARCH_INDEX__ = "../search-index.json";</script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

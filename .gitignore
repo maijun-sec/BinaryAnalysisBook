@@ -1,0 +1,20 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# 打包产物
+*.zip
+*.zip.old
+
+# PDF 中间产物与校对报告（只保留最终 PDF）
+pdf/book-pass1.pdf
+pdf/book-pass2.pdf
+pdf/book-print.html
+pdf/pagemap.json
+pdf/preview/
+pdf/proofread.txt
+pdf/proofread.json
+
+# 临时文件
+tools/_*.json

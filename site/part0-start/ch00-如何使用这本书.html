@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 0 章 如何使用这本书 | 二进制程序分析与 Pwn 入门</title>
+<meta name="description" content="第 0 章 如何使用这本书 本章目标 ：搞清楚这本书适合谁、怎么读、读之前需要准备什么，并在十分钟内跑通第一个「编译 → 看结构 → 断点调试」的小实验。 0.1 这本书写给谁 二进制分析与 pwn 在中文技术圈里有个奇怪的现状：入门资料要么是几十页的速查表，要么是几千页的论文集，中间地带很薄。初学者常见的困境是—— ">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="btn menu-btn" id="menuBtn" title="目录">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">BP</span><span>二进制程序分析与 Pwn 入门</span></a>
+  <span class="spacer"></span>
+  <div class="searchbox">
+    <input id="searchInput" type="search" placeholder="搜索全书内容…" autocomplete="off">
+    <kbd>Ctrl K</kbd>
+  </div>
+  <a class="btn" href="../figures.html">图示</a>
+  <button class="btn" id="themeBtn" title="切换主题">☾</button>
+</header>
+
+<aside class="sidebar">
+<div class="side-part">开始之前</div>
+<a class="side-link active" href="ch00-如何使用这本书.html"><span class="num">00</span>第 0 章 如何使用这本书</a>
+<div class="side-part">第一部分 二进制分析基础</div>
+<a class="side-link" href="../part1-basics/ch01-认识二进制程序.html"><span class="num">01</span>第 1 章 认识二进制程序</a>
+<a class="side-link" href="../part1-basics/ch02-ELF文件格式.html"><span class="num">02</span>第 2 章 ELF 文件格式</a>
+<a class="side-link" href="../part1-basics/ch03-二进制如何被加载.html"><span class="num">03</span>第 3 章 二进制是如何被加载的</a>
+<a class="side-link" href="../part1-basics/ch04-x86-64汇编入门.html"><span class="num">04</span>第 4 章 x86-64 汇编入门</a>
+<a class="side-link" href="../part1-basics/ch05-栈与栈帧.html"><span class="num">05</span>第 5 章 栈与栈帧</a>
+<a class="side-link" href="../part1-basics/ch06-安全编译选项.html"><span class="num">06</span>第 6 章 安全编译选项</a>
+<a class="side-link" href="../part1-basics/ch07-第一次动手分析.html"><span class="num">07</span>第 7 章 第一次动手分析</a>
+<div class="side-part">第二部分 二进制漏洞介绍</div>
+<a class="side-link" href="../part2-vulns/ch08-内存布局与内存安全.html"><span class="num">08</span>第 8 章 内存布局与内存安全</a>
+<a class="side-link" href="../part2-vulns/ch09-栈溢出.html"><span class="num">09</span>第 9 章 栈缓冲区溢出</a>
+<a class="side-link" href="../part2-vulns/ch10-堆漏洞.html"><span class="num">10</span>第 10 章 堆漏洞</a>
+<a class="side-link" href="../part2-vulns/ch11-整数溢出与回绕.html"><span class="num">11</span>第 11 章 整数溢出与回绕</a>
+<a class="side-link" href="../part2-vulns/ch12-指针与生命周期问题.html"><span class="num">12</span>第 12 章 指针与对象生命周期</a>
+<a class="side-link" href="../part2-vulns/ch13-越界访问与off-by-one.html"><span class="num">13</span>第 13 章 越界访问与 off-by-one</a>
+<a class="side-link" href="../part2-vulns/ch14-格式化字符串漏洞.html"><span class="num">14</span>第 14 章 格式化字符串漏洞</a>
+<a class="side-link" href="../part2-vulns/ch15-信息泄露.html"><span class="num">15</span>第 15 章 信息泄露</a>
+<a class="side-link" href="../part2-vulns/ch16-其他逻辑类漏洞.html"><span class="num">16</span>第 16 章 其他逻辑类漏洞</a>
+<div class="side-part">第三部分 漏洞利用</div>
+<a class="side-link" href="../part3-exploit/ch17-漏洞利用原理.html"><span class="num">17</span>第 17 章 漏洞利用的原理</a>
+<a class="side-link" href="../part3-exploit/ch18-ROP基础.html"><span class="num">18</span>第 18 章 ROP 基础</a>
+<a class="side-link" href="../part3-exploit/ch19-ret2libc与libc泄露.html"><span class="num">19</span>第 19 章 ret2libc 与 libc 泄露</a>
+<a class="side-link" href="../part3-exploit/ch20-GOT-PLT与ret2plt.html"><span class="num">20</span>第 20 章 GOT/PLT 与 ret2plt</a>
+<a class="side-link" href="../part3-exploit/ch21-格式化字符串漏洞利用.html"><span class="num">21</span>第 21 章 格式化字符串漏洞的利用</a>
+<a class="side-link" href="../part3-exploit/ch22-堆利用入门.html"><span class="num">22</span>第 22 章 堆利用入门</a>
+<a class="side-link" href="../part3-exploit/ch23-绕过保护.html"><span class="num">23</span>第 23 章 绕过保护机制</a>
+<a class="side-link" href="../part3-exploit/ch24-SROP与高级技巧.html"><span class="num">24</span>第 24 章 SROP 与进阶技巧</a>
+<a class="side-link" href="../part3-exploit/ch25-one_gadget与实战.html"><span class="num">25</span>第 25 章 one_gadget 与完整实战</a>
+<div class="side-part">第四部分 pwn 工具的使用</div>
+<a class="side-link" href="../part4-tools/ch26-静态分析工具.html"><span class="num">26</span>第 26 章 静态分析工具</a>
+<a class="side-link" href="../part4-tools/ch27-动态分析工具.html"><span class="num">27</span>第 27 章 动态分析工具</a>
+<a class="side-link" href="../part4-tools/ch28-Sanitizer与内存检测.html"><span class="num">28</span>第 28 章 Sanitizer 与内存检测</a>
+<a class="side-link" href="../part4-tools/ch29-模糊测试与自动发现.html"><span class="num">29</span>第 29 章 模糊测试与自动发现</a>
+<a class="side-link" href="../part4-tools/ch30-Pwntools使用.html"><span class="num">30</span>第 30 章 pwntools 使用</a>
+<a class="side-link" href="../part4-tools/ch31-环境搭建与工作流.html"><span class="num">31</span>第 31 章 环境搭建与工作流</a>
+<div class="side-part">第五部分 从入门到进阶</div>
+<a class="side-link" href="../part5-roadmap/ch32-学习路线图.html"><span class="num">32</span>第 32 章 学习路线图</a>
+<a class="side-link" href="../part5-roadmap/ch33-CTF解题工作流.html"><span class="num">33</span>第 33 章 CTF 解题工作流</a>
+<a class="side-link" href="../part5-roadmap/ch34-常用速查表.html"><span class="num">34</span>第 34 章 常用速查表</a>
+<a class="side-link" href="../part5-roadmap/ch35-进阶方向与资源.html"><span class="num">35</span>第 35 章 进阶方向与学习资源</a>
+</aside>
+
+<div class="main">
+<div class="page">
+<main class="content">
+<h1 id="0">第 0 章 如何使用这本书</h1>
+<blockquote>
+<p><strong>本章目标</strong>：搞清楚这本书适合谁、怎么读、读之前需要准备什么，并在十分钟内跑通第一个「编译 → 看结构 → 断点调试」的小实验。</p>
+</blockquote>
+<h2 id="01">0.1 这本书写给谁</h2>
+<p>二进制分析与 pwn 在中文技术圈里有个奇怪的现状：入门资料要么是几十页的速查表，要么是几千页的论文集，中间地带很薄。初学者常见的困境是——</p>
+<ul>
+<li>教程里每一句话都认识，连起来却不知道在说什么；</li>
+<li>知道「栈溢出能改返回地址」，但不知道返回地址在内存的哪个位置；</li>
+<li>会用 GDB 的 ni / si，却看不出程序为什么崩溃；</li>
+<li>抄过 ROP 脚本，换个题目就全废。</li>
+</ul>
+<p>这本书想解决的就是这个断层。它<strong>不追求覆盖所有知识</strong>，而是把 pwn 入门真正需要的那条主线完整地铺出来：</p>
+<div class="codehilite"><pre><span></span><code>源码  →  编译  →  ELF 二进制  →  内存中的进程  →  内存错误  →  控制流劫持  →  受控利用
+</code></pre></div>
+
+<p>这条链上的每一环，本书都给出「它长什么样」「怎么观察它」「怎么利用或防御它」。</p>
+<p><strong>前置要求</strong>：能读懂并编写基本的 C 语言程序，理解指针和数组即可。不需要提前学过汇编，也不需要会 Python。</p>
+<h2 id="02">0.2 怎么读</h2>
+<p>全书分五个部分、35 章，但并不需要从第一页读到尾。推荐三种读法：</p>
+<table>
+<thead>
+<tr>
+<th>读法</th>
+<th>适合谁</th>
+<th>路线</th>
+<th>大致用时</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>速通</td>
+<td>有基础、想快速建立地图</td>
+<td>第一部分（第 1~7 章）→ 第二部分（第 8、9、11、13 章）→ 第三部分（第 17~20 章）→ 第四部分（第 26、27、30 章）</td>
+<td>1~2 周</td>
+</tr>
+<tr>
+<td>系统</td>
+<td>从零开始、打算认真做 pwn</td>
+<td>按顺序读完全书，每章都做完动手实践</td>
+<td>2~3 个月</td>
+</tr>
+<tr>
+<td>查阅</td>
+<td>已经在做题、卡在某个点</td>
+<td>直接查对应章节的「动手实践」与第 34 章速查表</td>
+<td>按需</td>
+</tr>
+</tbody>
+</table>
+<p>如果你是完全的新手，建议走<strong>系统路线</strong>，但有一个例外：第二部分可以先只读第 8、9 两章，其余章节等真的遇到了对应漏洞类型再回来读。带着「我刚在题目里踩了这个坑」的动机读，比按顺序硬读效率高得多。</p>
+<h2 id="03">0.3 每章长什么样</h2>
+<p>为了让你能预判每一章的内容密度，这里先展示本书的固定结构：</p>
+<blockquote>
+<p><strong>本章目标</strong>：用一到两句话说明读完这一章你能做什么。</p>
+</blockquote>
+<div class="codehilite"><pre><span></span><code># 第 N 章 章节名
+
+&gt; **本章目标**：读完这一章你能做什么。
+
+## N.1 小节标题
+
+正文，使用短段落与列表；关键提示用引用块标出。
+
+## N.2 小节标题
+
+代码块、表格、图示穿插其中。
+
+## 0.9 全书图示索引
+
+全书 31 张技术图全部由本书的绘图脚本生成（tools/ 目录下的 svgkit.py 与 gen_*.py），可以按需修改后重新生成。图的分工大致如下：
+
+| 部分 | 图示 | 作用 |
+| --- | --- | --- |
+| 第一部分 | 编译流程、ELF 结构、进程内存布局、动态链接流程、寄存器、栈帧、安全特性 | 建立「二进制长什么样」的整体印象 |
+| 第二部分 | 漏洞分类、栈溢出、堆 chunk、对象生命周期、整数溢出、off-by-one、格式化串、信息泄露 | 把每类漏洞的内存现场画清楚 |
+| 第三部分 | 控制流劫持、ROP 链、ret2libc、GOT/PLT、格式化串任意写、堆利用链、绕过矩阵、shellcode | 把利用链的每一步可视化 |
+| 第四部分 | 工具全景、GDB 工作流、Sanitizer、模糊测试、pwntools | 说明工具在什么时候出场 |
+| 第五部分 | 学习路线、解题流程、系统调用表 | 把方法论固化下来 |
+
+如果你想自己画图，tools/svgkit.py 提供了一套极简的绘图接口（box / arrow / codeblock / table / note 等），几十行代码就能产出一张风格统一的图。
+
+
+## 本章小结
+
+- 三到六条要点，串起本章的逻辑主线。
+
+## 动手实践
+
+1. 可以立刻打开终端执行的步骤。
+</code></pre></div>
+
+<p>四种引用块的含义固定：</p>
+<blockquote class="callout-tip">
+<p><strong>要点</strong> —— 容易被忽略但很关键的细节。</p>
+<p><strong>注意</strong> —— 容易出错的地方。</p>
+<p><strong>警告</strong> —— 会造成安全问题的做法，请勿在未授权环境尝试。</p>
+<p><strong>延伸</strong> —— 超出入门范围、但值得知道的方向。</p>
+</blockquote>
+<p>图示统一是本书自绘的 SVG，正文中会在图下加一行粗体图注说明「这张图该看哪里」。如果你觉得某张图信息量太大，可以对照正文一起看——正文负责解释，图负责呈现结构。</p>
+<h2 id="04">0.4 准备环境</h2>
+<p>正文的例子默认是 <strong>Linux x86-64 + gcc + GDB + Python 3</strong>。三种可行的搭建方式：</p>
+<p><strong>方式一：虚拟机（最接近真实环境）</strong>
+用 VirtualBox 或 VMware 装一个 Ubuntu Server 或 Debian，加一个 SSH 服务，用 MobaXterm 或 VS Code Remote 连进去。真实内核意味着 ASLR、canary 等机制都是系统默认开启的。</p>
+<p><strong>方式二：WSL2（Windows 用户最省事）</strong>
+在 Windows Terminal 里执行 wsl --install -d Ubuntu，然后 apt update &amp;&amp; apt install -y gdb binutils python3 python3-pip build-essential。</p>
+<p><strong>方式三：Docker（环境一致，适合多人协作）</strong>
+直接用现成的 pwntools 镜像：</p>
+<div class="codehilite"><pre><span></span><code>docker<span class="w"> </span>pull<span class="w"> </span>pwntools/pwntools
+docker<span class="w"> </span>run<span class="w"> </span>-it<span class="w"> </span>--rm<span class="w"> </span>-v<span class="w"> </span>/path/to/chall:/chall<span class="w"> </span>pwntools/pwntools<span class="w"> </span>/bin/bash
+</code></pre></div>
+
+<p>装完之后把下面这条命令跑通，本书的环境就绪了：</p>
+<div class="codehilite"><pre><span></span><code>gcc<span class="w"> </span>--version<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>gdb<span class="w"> </span>--version<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>python3<span class="w"> </span>--version
+</code></pre></div>
+
+<p>再顺手装上 pwntools：</p>
+<div class="codehilite"><pre><span></span><code>pip3<span class="w"> </span>install<span class="w"> </span>pwntools
+python3<span class="w"> </span>-c<span class="w"> </span><span class="s2">"from pwn import *; print(context.arch)"</span>
+</code></pre></div>
+
+<blockquote class="callout-tip">
+<p><strong>要点</strong>：pwntools 安装时会提示装 gdb、binutils 等依赖；如果这一步卡住，先确认 sudo apt install gdb git 已经完成。</p>
+</blockquote>
+<h2 id="05">0.5 第一个十分钟实验</h2>
+<p>我们用一个最简单的程序，把「编译 → 看二进制结构 → 动态调试」串一遍。<strong>这个实验在第 7 章会完整展开</strong>，这里先跑一遍，让你对整本书的操作手感有个预期。</p>
+<p>第一步，写代码：</p>
+<div class="codehilite"><pre><span></span><code><span class="c1">// hello.c</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdio.h&gt;</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">add</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">b</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">b</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4</span><span class="p">;</span>
+<span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"%d</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">add</span><span class="p">(</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="p">));</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>第二步，编译并观察文件类型：</p>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>gcc<span class="w"> </span>-o<span class="w"> </span>hello<span class="w"> </span>hello.c
+$<span class="w"> </span>file<span class="w"> </span>hello
+hello:<span class="w"> </span>ELF<span class="w"> </span><span class="m">64</span>-bit<span class="w"> </span>LSB<span class="w"> </span>pie<span class="w"> </span>executable,<span class="w"> </span>x86-64,<span class="w"> </span>dynamically<span class="w"> </span>linked,<span class="w"> </span>...
+$<span class="w"> </span>ls<span class="w"> </span>-l<span class="w"> </span>hello
+-rwxr-xr-x<span class="w"> </span><span class="m">1</span><span class="w"> </span>user<span class="w"> </span>user<span class="w"> </span><span class="m">1656</span><span class="w"> </span>hello
+</code></pre></div>
+
+<p>file 的输出里已经透露了三件事：<strong>ELF 格式</strong>、<strong>x86-64 架构</strong>、<strong>位置无关可执行文件（PIE）</strong>。</p>
+<p>第三步，看 ELF 内部结构：</p>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>readelf<span class="w"> </span>-h<span class="w"> </span>hello<span class="w"> </span><span class="p">|</span><span class="w"> </span>head<span class="w"> </span>-12
+$<span class="w"> </span>readelf<span class="w"> </span>-S<span class="w"> </span>hello<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-E<span class="w"> </span><span class="s1">'text|data|bss'</span>
+$<span class="w"> </span>objdump<span class="w"> </span>-d<span class="w"> </span>-M<span class="w"> </span>intel<span class="w"> </span>hello<span class="w"> </span><span class="p">|</span><span class="w"> </span>sed<span class="w"> </span>-n<span class="w"> </span><span class="s1">'/&lt;add&gt;:/,/ret/p'</span>
+</code></pre></div>
+
+<p>第四步，用 GDB 在函数入口停下：</p>
+<div class="codehilite"><pre><span></span><code>$ gdb ./hello
+(gdb) b *main
+(gdb) run
+(gdb) disassemble main
+(gdb) info registers rip
+(gdb) x/8gx $rsp
+(gdb) ni
+(gdb) p x
+</code></pre></div>
+
+<p>最后一条 p x 打印出变量 x 的值 3——这就是你第一次用调试器「看到」程序内存里的变量。</p>
+<p>如果这四步你都能跑下来并看懂输出，后面 35 章的所有实验对你来说都是同一套动作的组合。</p>
+<h2 id="06">0.6 关于练习环境</h2>
+<p>书里所有带漏洞的示例程序都是<strong>故意写坏的本地程序</strong>，只在你自己的机器上运行。它们的目的有两个：让你亲手制造一次崩溃、亲手观察崩溃现场。</p>
+<blockquote class="callout-warn">
+<p><strong>警告</strong>：真实世界的漏洞利用测试只能针对你拥有或已获得明确授权的系统。本书所有内容仅用于安全教学、漏洞研究与企业内部的安全培训。</p>
+</blockquote>
+<h2 id="07">0.7 关于术语与记号</h2>
+<ul>
+<li>寄存器、指令、段名一律用等宽字体表示，例如 rsp、mov、rip。</li>
+<li>十六进制统一写作 0x 前缀；十进制不加前缀。</li>
+<li>内存地址在不同章节出现的具体数值都是<strong>示意值</strong>，真实数值必须通过 GDB 或泄露得到。</li>
+<li>「漏洞版 / 修复版」对照代码中，修复版会明确写出「修的是什么」，而不只是给一个能跑的结果。</li>
+<li>涉及 glibc 行为的描述会标注版本，例如「glibc 2.26 起引入 tcache」。</li>
+</ul>
+<h2 id="08">0.8 一句忠告</h2>
+<p>pwn 的学习曲线很陡，但陡的地方只有几个：<strong>看得见内存、算得出地址、拼得起链条</strong>。这三个能力一旦建立，剩下的都是查资料和练手。</p>
+<p>所以遇到看不懂的地方，不要急着往下读，先回到 GDB 里把那 8 个字节看清楚。这本书的每一章末尾都留了动手实践，就是为了让你有机会这么做。</p>
+<h2 id="_1">本章小结</h2>
+<ul>
+<li>本书覆盖从编译到利用的完整主线，目标是建立可验证的工程直觉，而不是罗列名词。</li>
+<li>三种读法：速通、系统、查阅；新手建议按顺序读完第一、二部分。</li>
+<li>每章固定包含「本章目标 + 正文 + 本章小结 + 动手实践」四段，四类提示框各有固定含义。</li>
+<li>环境要求为 Linux x86-64 + gcc + GDB + Python 3，虚拟机 / WSL / Docker 三选一。</li>
+<li>第一个十分钟实验串起了 file、readelf、objdump、GDB 四个工具，后续所有章节都是它的组合与扩展。</li>
+<li>书中所有具体地址均为示意值，涉及 glibc 行为时会标注版本。</li>
+</ul>
+<h2 id="_2">动手实践</h2>
+<ol>
+<li>在你的 Linux 环境里执行 gcc --version &amp;&amp; gdb --version &amp;&amp; python3 --version，确认三个工具都可用。</li>
+<li>按 0.5 节的四步实验，完整跑一遍 hello 程序，并用 readelf -S 找出 .text、.data、.bss 三个节在文件中的偏移（Offset 列）。</li>
+<li>在 GDB 中执行 b *main → run → info registers rsp rbp，记录 rsp 与 rbp 的差值，并对照第 5 章的解释验证你的猜测。</li>
+<li>把 gcc -o hello hello.c 换成 gcc -O2 -o hello hello.c，重新反汇编 add 函数，观察编译器优化后函数体发生了什么变化（提示：可能会被内联）。</li>
+<li>在纸上写下你现在的学习目标：你希望读完之后能独立做出哪一类题（栈溢出 / 格式化串 / 堆利用）？读完后回来对照检查。</li>
+</ol>
+<div class="pager"><a class="next" href="../part1-basics/ch01-认识二进制程序.html"><small>下一章</small><b>第 1 章 认识二进制程序</b></a></div>
+</main>
+<nav class="toc-right">
+<div class="t-h">本页目录</div>
+<a class="lv2" href="#01">0.1 这本书写给谁</a>
+<a class="lv2" href="#02">0.2 怎么读</a>
+<a class="lv2" href="#03">0.3 每章长什么样</a>
+<a class="lv2" href="#04">0.4 准备环境</a>
+<a class="lv2" href="#05">0.5 第一个十分钟实验</a>
+<a class="lv2" href="#06">0.6 关于练习环境</a>
+<a class="lv2" href="#07">0.7 关于术语与记号</a>
+<a class="lv2" href="#08">0.8 一句忠告</a>
+<a class="lv2" href="#_1">本章小结</a>
+<a class="lv2" href="#_2">动手实践</a>
+</nav>
+</div>
+</div>
+
+<div id="searchPanel"></div>
+<script>window.__SEARCH_INDEX__ = "../search-index.json";</script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

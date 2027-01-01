@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 13 章 越界访问与 off-by-one | 二进制程序分析与 Pwn 入门</title>
+<meta name="description" content="第 13 章 越界访问与 off-by-one 本章目标 ：区分越界读与越界写的危害，学会用「长度差恰好为 1」识别 off-by-one，并理解终止符缺失如何制造越界。 - 说清 OOB 读与 OOB 写各自带来什么后果。 - 归纳全局数组、栈数组、堆数组三类场景的差异。 - 掌握 off-by-one 的识别方法，">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="btn menu-btn" id="menuBtn" title="目录">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">BP</span><span>二进制程序分析与 Pwn 入门</span></a>
+  <span class="spacer"></span>
+  <div class="searchbox">
+    <input id="searchInput" type="search" placeholder="搜索全书内容…" autocomplete="off">
+    <kbd>Ctrl K</kbd>
+  </div>
+  <a class="btn" href="../figures.html">图示</a>
+  <button class="btn" id="themeBtn" title="切换主题">☾</button>
+</header>
+
+<aside class="sidebar">
+<div class="side-part">开始之前</div>
+<a class="side-link" href="../part0-start/ch00-如何使用这本书.html"><span class="num">00</span>第 0 章 如何使用这本书</a>
+<div class="side-part">第一部分 二进制分析基础</div>
+<a class="side-link" href="../part1-basics/ch01-认识二进制程序.html"><span class="num">01</span>第 1 章 认识二进制程序</a>
+<a class="side-link" href="../part1-basics/ch02-ELF文件格式.html"><span class="num">02</span>第 2 章 ELF 文件格式</a>
+<a class="side-link" href="../part1-basics/ch03-二进制如何被加载.html"><span class="num">03</span>第 3 章 二进制是如何被加载的</a>
+<a class="side-link" href="../part1-basics/ch04-x86-64汇编入门.html"><span class="num">04</span>第 4 章 x86-64 汇编入门</a>
+<a class="side-link" href="../part1-basics/ch05-栈与栈帧.html"><span class="num">05</span>第 5 章 栈与栈帧</a>
+<a class="side-link" href="../part1-basics/ch06-安全编译选项.html"><span class="num">06</span>第 6 章 安全编译选项</a>
+<a class="side-link" href="../part1-basics/ch07-第一次动手分析.html"><span class="num">07</span>第 7 章 第一次动手分析</a>
+<div class="side-part">第二部分 二进制漏洞介绍</div>
+<a class="side-link" href="ch08-内存布局与内存安全.html"><span class="num">08</span>第 8 章 内存布局与内存安全</a>
+<a class="side-link" href="ch09-栈溢出.html"><span class="num">09</span>第 9 章 栈缓冲区溢出</a>
+<a class="side-link" href="ch10-堆漏洞.html"><span class="num">10</span>第 10 章 堆漏洞</a>
+<a class="side-link" href="ch11-整数溢出与回绕.html"><span class="num">11</span>第 11 章 整数溢出与回绕</a>
+<a class="side-link" href="ch12-指针与生命周期问题.html"><span class="num">12</span>第 12 章 指针与对象生命周期</a>
+<a class="side-link active" href="ch13-越界访问与off-by-one.html"><span class="num">13</span>第 13 章 越界访问与 off-by-one</a>
+<a class="side-link" href="ch14-格式化字符串漏洞.html"><span class="num">14</span>第 14 章 格式化字符串漏洞</a>
+<a class="side-link" href="ch15-信息泄露.html"><span class="num">15</span>第 15 章 信息泄露</a>
+<a class="side-link" href="ch16-其他逻辑类漏洞.html"><span class="num">16</span>第 16 章 其他逻辑类漏洞</a>
+<div class="side-part">第三部分 漏洞利用</div>
+<a class="side-link" href="../part3-exploit/ch17-漏洞利用原理.html"><span class="num">17</span>第 17 章 漏洞利用的原理</a>
+<a class="side-link" href="../part3-exploit/ch18-ROP基础.html"><span class="num">18</span>第 18 章 ROP 基础</a>
+<a class="side-link" href="../part3-exploit/ch19-ret2libc与libc泄露.html"><span class="num">19</span>第 19 章 ret2libc 与 libc 泄露</a>
+<a class="side-link" href="../part3-exploit/ch20-GOT-PLT与ret2plt.html"><span class="num">20</span>第 20 章 GOT/PLT 与 ret2plt</a>
+<a class="side-link" href="../part3-exploit/ch21-格式化字符串漏洞利用.html"><span class="num">21</span>第 21 章 格式化字符串漏洞的利用</a>
+<a class="side-link" href="../part3-exploit/ch22-堆利用入门.html"><span class="num">22</span>第 22 章 堆利用入门</a>
+<a class="side-link" href="../part3-exploit/ch23-绕过保护.html"><span class="num">23</span>第 23 章 绕过保护机制</a>
+<a class="side-link" href="../part3-exploit/ch24-SROP与高级技巧.html"><span class="num">24</span>第 24 章 SROP 与进阶技巧</a>
+<a class="side-link" href="../part3-exploit/ch25-one_gadget与实战.html"><span class="num">25</span>第 25 章 one_gadget 与完整实战</a>
+<div class="side-part">第四部分 pwn 工具的使用</div>
+<a class="side-link" href="../part4-tools/ch26-静态分析工具.html"><span class="num">26</span>第 26 章 静态分析工具</a>
+<a class="side-link" href="../part4-tools/ch27-动态分析工具.html"><span class="num">27</span>第 27 章 动态分析工具</a>
+<a class="side-link" href="../part4-tools/ch28-Sanitizer与内存检测.html"><span class="num">28</span>第 28 章 Sanitizer 与内存检测</a>
+<a class="side-link" href="../part4-tools/ch29-模糊测试与自动发现.html"><span class="num">29</span>第 29 章 模糊测试与自动发现</a>
+<a class="side-link" href="../part4-tools/ch30-Pwntools使用.html"><span class="num">30</span>第 30 章 pwntools 使用</a>
+<a class="side-link" href="../part4-tools/ch31-环境搭建与工作流.html"><span class="num">31</span>第 31 章 环境搭建与工作流</a>
+<div class="side-part">第五部分 从入门到进阶</div>
+<a class="side-link" href="../part5-roadmap/ch32-学习路线图.html"><span class="num">32</span>第 32 章 学习路线图</a>
+<a class="side-link" href="../part5-roadmap/ch33-CTF解题工作流.html"><span class="num">33</span>第 33 章 CTF 解题工作流</a>
+<a class="side-link" href="../part5-roadmap/ch34-常用速查表.html"><span class="num">34</span>第 34 章 常用速查表</a>
+<a class="side-link" href="../part5-roadmap/ch35-进阶方向与资源.html"><span class="num">35</span>第 35 章 进阶方向与学习资源</a>
+</aside>
+
+<div class="main">
+<div class="page">
+<main class="content">
+<h1 id="13-off-by-one">第 13 章 越界访问与 off-by-one</h1>
+<blockquote>
+<p><strong>本章目标</strong>：区分越界读与越界写的危害，学会用「长度差恰好为 1」识别 off-by-one，并理解终止符缺失如何制造越界。
+- 说清 OOB 读与 OOB 写各自带来什么后果。
+- 归纳全局数组、栈数组、堆数组三类场景的差异。
+- 掌握 off-by-one 的识别方法，以及 off-by-null 与 off-by-one 的差异。</p>
+</blockquote>
+<h2 id="131">13.1 越界读与越界写</h2>
+<p>越界访问（out-of-bounds access，简称 OOB）指读写落在合法区间之外。读与写的危害完全不同：</p>
+<table>
+<thead>
+<tr>
+<th>类型</th>
+<th>后果</th>
+<th>典型用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>越界读</td>
+<td>泄露相邻内存的内容</td>
+<td>拿栈地址、libc 地址、堆指针、canary 字节</td>
+</tr>
+<tr>
+<td>越界写</td>
+<td>破坏相邻内存的内容</td>
+<td>改写返回地址、chunk 元数据、GOT 表项、函数指针</td>
+</tr>
+</tbody>
+</table>
+<p>越界读是攻击链的第一环，通常无害无感；越界写是决定性的一环，一旦命中关键数据就可能直接接管控制流。两者也可以组合：先用读泄露 canary，再用写精确覆盖。</p>
+<h2 id="132">13.2 三类越界场景</h2>
+<table>
+<thead>
+<tr>
+<th>场景</th>
+<th>越界后落在谁身上</th>
+<th>危害</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>全局数组（data / BSS）</td>
+<td>相邻全局变量，或 GOT 表项</td>
+<td>改写函数指针或全局标志</td>
+</tr>
+<tr>
+<td>栈数组</td>
+<td>局部变量、canary、saved rbp、返回地址</td>
+<td>控制流破坏</td>
+</tr>
+<tr>
+<td>堆数组</td>
+<td>下一个 chunk 的头部（prev_size 与 size）</td>
+<td>堆元数据破坏</td>
+</tr>
+</tbody>
+</table>
+<p>堆上的 off-by-one 尤其致命：用户数据末尾多写一个字节，落点正好是下一个 chunk 的 size 字段低字节。size 的低字节被改动，分配器对这块内存的认知就变了，后续的分配、合并与释放都会走向不可预测的分支。</p>
+<h2 id="133">13.3 终止符缺失导致的越界</h2>
+<p>字符串在 C 里依赖终止符。strcpy、strcat、sprintf 这类函数都不检查目标容量，strlen 则依赖终止符来确定长度。于是终止符缺失会同时制造两种越界：</p>
+<div class="codehilite"><pre><span></span><code><span class="cm">/* 漏洞版：读入时没有补终止符，随后按字符串处理 */</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;unistd.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdio.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string.h&gt;</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kt">char</span><span class="w"> </span><span class="n">buf</span><span class="p">[</span><span class="mi">32</span><span class="p">];</span>
+<span class="w">    </span><span class="kt">ssize_t</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">read</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">buf</span><span class="p">));</span><span class="w">   </span><span class="cm">/* 漏洞点一：没有为终止符留位置 */</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"%s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="p">);</span><span class="w">                     </span><span class="cm">/* 漏洞点二：strlen 会读到 buf 之外 */</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>printf 内部的 strlen 会一直向后找零字节，直到撞上栈上某个恰好为零的字节为止。如果输入把栈上后续的字节全部填满非零值，它就会一路读到不可访问的页面，触发 SIGSEGV；如果提前撞上了零字节，它就把那段内存当作字符串打印出来——<strong>这本身就是一次信息泄露</strong>。</p>
+<p>修复版：</p>
+<div class="codehilite"><pre><span></span><code><span class="cm">/* 修复版：读入长度受限，且显式补终止符 */</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;unistd.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdio.h&gt;</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kt">char</span><span class="w"> </span><span class="n">buf</span><span class="p">[</span><span class="mi">32</span><span class="p">];</span>
+<span class="w">    </span><span class="kt">ssize_t</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">read</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">buf</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span><span class="w">  </span><span class="cm">/* 关键：留出一个字节给终止符 */</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">    </span><span class="n">buf</span><span class="p">[</span><span class="n">n</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sc">'\0'</span><span class="p">;</span><span class="w">                              </span><span class="cm">/* 关键：显式写入终止符 */</span>
+<span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"%s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>注意 strncpy 的陷阱：它最多写入 n 个字节，但<strong>不会自动补终止符</strong>，当源串长度不小于 n 时，目标缓冲区最后一个字节仍然是垃圾。稳妥的写法是 strncpy 之后手工补一个零字节，或者直接用 snprintf。</p>
+<h2 id="134-off-by-one">13.4 off-by-one 的识别方法</h2>
+<p>off-by-one（差一错误）指的是越界的幅度恰好是一个字节或一个元素。识别它的判据很具体：</p>
+<blockquote>
+<p><strong>写入长度与缓冲区声明长度之差恰好为 1；或者循环边界少了一轮（该用 &lt; 却用了 &lt;=）。</strong></p>
+</blockquote>
+<p>图 13-1 给出了合法区间与越界一格的关系：</p>
+<p><img alt="数组合法区间与 off-by-one" src="../images/15-oob-offbyone.svg" /></p>
+<p><strong>图 13-1 这张图要读的是 buf[0] 到 buf[3] 是合法区间，buf[4] 开始就是越界；如果程序声明 buf[4] 却写到了 buf[4]，那这个错误就是差一错误。图右侧分别给出写越界与读越界各一字节的后果。</strong></p>
+<p>典型的 off-by-one 写法有三种：</p>
+<div class="codehilite"><pre><span></span><code><span class="cm">/* 片段：三种典型的差一写法 */</span>
+<span class="kt">char</span><span class="w"> </span><span class="n">buf</span><span class="p">[</span><span class="mi">32</span><span class="p">];</span>
+<span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="mi">32</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="n">buf</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">getchar</span><span class="p">();</span><span class="w">   </span><span class="cm">/* 循环上界多了一轮 */</span>
+
+<span class="kt">char</span><span class="w"> </span><span class="n">other</span><span class="p">[</span><span class="mi">64</span><span class="p">];</span>
+<span class="n">strcpy</span><span class="p">(</span><span class="n">other</span><span class="p">,</span><span class="w"> </span><span class="n">user_input</span><span class="p">);</span><span class="w">                           </span><span class="cm">/* 源串恰好 64 字节时会写 65 字节 */</span>
+
+<span class="kt">char</span><span class="w"> </span><span class="n">small</span><span class="p">[</span><span class="mi">8</span><span class="p">];</span>
+<span class="n">memcpy</span><span class="p">(</span><span class="n">small</span><span class="p">,</span><span class="w"> </span><span class="n">src</span><span class="p">,</span><span class="w"> </span><span class="mi">9</span><span class="p">);</span><span class="w">                              </span><span class="cm">/* 长度常量比容量大 1 */</span>
+</code></pre></div>
+
+<p>第二种尤其隐蔽：strcpy 的语义是「拷贝源串并补一个终止符」，因此它写入的字节数是 strlen(src) + 1。目标缓冲区必须比源串长度<strong>多一个字节</strong>才能容纳终止符。</p>
+<h2 id="135-off-by-null-off-by-one">13.5 off-by-null 与 off-by-one</h2>
+<p>两者都只越界一个字节，区别在于溢出的那个字节是什么：</p>
+<table>
+<thead>
+<tr>
+<th>类型</th>
+<th>溢出字节</th>
+<th>常见效果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>off-by-null</td>
+<td>0x00</td>
+<td>清零相邻对象的最低字节，常用于抹掉某个标志位或长度字段</td>
+</tr>
+<tr>
+<td>off-by-one</td>
+<td>任意字节</td>
+<td>篡改相邻对象最低字节，例如改写 chunk 的 size 低位</td>
+</tr>
+</tbody>
+</table>
+<p>识别方法：看溢出写入的字节是不是零。off-by-null 的危险性在于它「看起来无害」——清零一个字节往往不会立刻触发崩溃，却能悄悄改变程序的行为。</p>
+<h2 id="136">13.6 两种结果：相邻对象还是不可访问页</h2>
+<p>越界之后会发生什么，取决于越界落点：</p>
+<ol>
+<li><strong>落在相邻对象上</strong>：读写都成功，程序继续运行。写越界表现为静默破坏（数据被改、校验和不再匹配），读越界表现为静默泄露。这类问题在测试中往往不会主动暴露。</li>
+<li><strong>落在不可访问的页上</strong>：触发页错误，内核投递 SIGSEGV，进程立刻崩溃。这类问题反而更容易被发现。</li>
+</ol>
+<p>因此「测试时没崩」不能作为「代码安全」的证据。一段有越界的程序可能恰好一直落在相邻对象上，直到某天输入变长才崩掉。</p>
+<h2 id="137">13.7 漏洞版与修复版</h2>
+<div class="codehilite"><pre><span></span><code><span class="cm">/* 漏洞版：循环上界多了一轮，写越界一个字节 */</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdio.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string.h&gt;</span>
+
+<span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">copy_line</span><span class="p">(</span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">dst</span><span class="p">,</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">cap</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">src</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kt">size_t</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">cap</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">src</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="sc">'\0'</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span>
+<span class="w">        </span><span class="n">dst</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">src</span><span class="p">[</span><span class="n">i</span><span class="p">];</span>
+<span class="w">    </span><span class="n">dst</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sc">'\0'</span><span class="p">;</span><span class="w">          </span><span class="cm">/* i 可以等于 cap，写入 dst[cap]，越界一个字节 */</span>
+<span class="p">}</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kt">char</span><span class="w"> </span><span class="n">buf</span><span class="p">[</span><span class="mi">16</span><span class="p">];</span>
+<span class="w">    </span><span class="n">copy_line</span><span class="p">(</span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">buf</span><span class="p">),</span><span class="w"> </span><span class="s">"0123456789abcdefghij"</span><span class="p">);</span>
+<span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"%s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code><span class="cm">/* 修复版：为终止符预留位置，写入下标始终小于容量 */</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdio.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string.h&gt;</span>
+
+<span class="k">static</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">copy_line</span><span class="p">(</span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">dst</span><span class="p">,</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">cap</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">src</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kt">size_t</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">cap</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">-1</span><span class="p">;</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">cap</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">src</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="sc">'\0'</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w">   </span><span class="cm">/* 关键：i + 1 &lt; cap */</span>
+<span class="w">        </span><span class="n">dst</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">src</span><span class="p">[</span><span class="n">i</span><span class="p">];</span>
+<span class="w">    </span><span class="n">dst</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sc">'\0'</span><span class="p">;</span><span class="w">                                 </span><span class="cm">/* 关键：下标最大为 cap-1 */</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="p">)</span><span class="n">i</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kt">char</span><span class="w"> </span><span class="n">buf</span><span class="p">[</span><span class="mi">16</span><span class="p">];</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">copy_line</span><span class="p">(</span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">buf</span><span class="p">),</span><span class="w"> </span><span class="s">"0123456789abcdefghij"</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"%s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>修复版改了两处：循环条件写成 i + 1 &lt; cap 为终止符留位置，写入终止符时下标最多是容量减一。用 AddressSanitizer 可以直接指出这类错误：</p>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>gcc<span class="w"> </span>-fsanitize<span class="o">=</span>address<span class="w"> </span>-g<span class="w"> </span>-o<span class="w"> </span>obo<span class="w"> </span>obo.c
+$<span class="w"> </span>./obo
+<span class="o">==</span><span class="nv">12345</span><span class="o">==</span>ERROR:<span class="w"> </span>AddressSanitizer:<span class="w"> </span>stack-buffer-overflow<span class="w"> </span>on<span class="w"> </span>address<span class="w"> </span>0x7fff...
+WRITE<span class="w"> </span>of<span class="w"> </span>size<span class="w"> </span><span class="m">1</span><span class="w"> </span>at<span class="w"> </span>0x7fff...<span class="w"> </span>thread<span class="w"> </span>T0
+（示意）
+</code></pre></div>
+
+<h2 id="138-realloc">13.8 动态数组扩容与 realloc 陷阱</h2>
+<p>动态数组的扩容是 off-by-one 与悬垂指针的高发地带：</p>
+<div class="codehilite"><pre><span></span><code><span class="cm">/* （片段）动态数组扩容的两种写法 */</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdlib.h&gt;</span>
+
+<span class="k">static</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="nf">grow_bad</span><span class="p">(</span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">n</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">realloc</span><span class="p">(</span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">);</span><span class="w">              </span><span class="cm">/* 错误一：失败时丢失原指针，内存泄漏 */</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">p</span><span class="p">;</span><span class="w">                       </span><span class="cm">/* 错误二：块可能被搬走，旧指针全部悬垂 */</span>
+<span class="p">}</span>
+
+<span class="k">static</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="nf">grow_ok</span><span class="p">(</span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">n</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">q</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">realloc</span><span class="p">(</span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">);</span><span class="w">        </span><span class="cm">/* 正确：先用临时指针接住返回值 */</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">q</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="nb">NULL</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">p</span><span class="p">;</span><span class="w">        </span><span class="cm">/* 失败时保留原指针，由调用方决定 */</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">q</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>两个要点：</p>
+<ul>
+<li><strong>先算新大小再分配</strong>：容量翻倍时 2 * n 本身可能溢出（第 11 章），应当用 __builtin_mul_overflow 检查。</li>
+<li><strong>用临时指针接收结果</strong>：p = realloc(p, ...) 的写法在失败时会丢掉原指针；正确写法是 q = realloc(p, n)，成功后再让 p 指向新块。</li>
+</ul>
+<p>还有一条容易忽略的规则：realloc 成功返回的新指针可能与旧指针不同，因此所有在扩容前保存的该块内部指针（数组元素地址、结构体里的自引用指针）在扩容后全部失效，必须重新计算。</p>
+<h2 id="139">13.9 越界读如何转化为信息泄露</h2>
+<p>越界读本身危害有限，危害在于它读到的内容：</p>
+<table>
+<thead>
+<tr>
+<th>越界落点</th>
+<th>读到的内容</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>栈上 canary 附近</td>
+<td>canary 的低字节（固定为零）</td>
+<td>确认 canary 的位置，再配合逐字节泄露拼出完整值</td>
+</tr>
+<tr>
+<td>栈上的指针变量</td>
+<td>栈地址、libc 地址</td>
+<td>算出基址</td>
+</tr>
+<tr>
+<td>堆上相邻 chunk 的头部</td>
+<td>fd 与 bk 指针、size</td>
+<td>摸清堆布局</td>
+</tr>
+<tr>
+<td>全局变量区</td>
+<td>全局指针、GOT 表项地址</td>
+<td>定位可改写的位置</td>
+</tr>
+</tbody>
+</table>
+<p>因此「读一字节」和「读四字节」的价值可能相差很大，而能读多少完全取决于越界的长度。canary 的最低字节恒为零这一点，让只读一个字节就能确认 canary 的位置；完整值仍需要逐字节泄露。</p>
+<h2 id="1310">13.10 边界检查的三条实践规则</h2>
+<ol>
+<li><strong>每个索引都要有对应的上界检查，且检查使用的类型与索引类型一致。</strong> 越界判定用 size_t、索引用 int 时，负下标会被转成巨大的正数而绕过检查。</li>
+<li><strong>处理字符串先算长度，并把终止符算进去。</strong> 目标容量必须大于等于 strlen(src) + 1。</li>
+<li><strong>用带长度的接口代替无边界接口。</strong> snprintf 取代 sprintf，strnlen 取代 strlen 做边界检查，memcpy 的长度参数必须来自已校验的变量。</li>
+</ol>
+<h2 id="1311">13.11 常见字符串与内存函数各自的边界行为</h2>
+<table>
+<thead>
+<tr>
+<th>函数</th>
+<th>目标容量检查</th>
+<th>是否写终止符</th>
+<th>使用建议</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>strcpy</td>
+<td>无</td>
+<td>会</td>
+<td>避免使用</td>
+</tr>
+<tr>
+<td>strncpy</td>
+<td>最多写 n 个字节</td>
+<td>不保证</td>
+<td>之后手工补零</td>
+</tr>
+<tr>
+<td>strcat</td>
+<td>无</td>
+<td>会</td>
+<td>避免使用</td>
+</tr>
+<tr>
+<td>strncat</td>
+<td>最多追加 n 个字节</td>
+<td>会（另加终止符）</td>
+<td>目标容量须再减 1</td>
+</tr>
+<tr>
+<td>sprintf</td>
+<td>无</td>
+<td>会</td>
+<td>避免使用</td>
+</tr>
+<tr>
+<td>snprintf</td>
+<td>有</td>
+<td>会</td>
+<td>首选</td>
+</tr>
+<tr>
+<td>memcpy</td>
+<td>无</td>
+<td>不写</td>
+<td>长度必须自证</td>
+</tr>
+<tr>
+<td>memmove</td>
+<td>无</td>
+<td>不写</td>
+<td>长度必须自证</td>
+</tr>
+</tbody>
+</table>
+<p>表里最值得注意的两行是 strncpy 与 memcpy：前者看似有长度参数却不管终止符，后者的长度完全靠调用者保证。任何一次「长度自证」失败都会变成越界写。</p>
+<p>另外注意 strncat 的容量要求：它的第三个参数是「最多追加多少字节」，并且总会追加终止符，所以目标缓冲区必须额外留出 1 字节的终止符位置。</p>
+<h2 id="_1">本章小结</h2>
+<ul>
+<li>越界读主要造成信息泄露，越界写主要破坏控制数据，二者在攻击链里前后相接。</li>
+<li>全局数组越界落在相邻全局变量，栈数组越界落在 canary 与返回地址，堆数组越界落在下一个 chunk 的头部。</li>
+<li>终止符缺失会同时制造越界读与越界写，修复要留位置并显式补零。</li>
+<li>off-by-one 的判据是长度差恰好为 1，循环边界用错比较符是常见来源。</li>
+<li>off-by-null 溢出的是零字节，off-by-one 溢出的是任意字节；越界落在相邻对象时不会崩溃，不能据此判断安全。</li>
+</ul>
+<h2 id="_2">动手实践</h2>
+<ol>
+<li>编译第 13.7 节的漏洞版，用 AddressSanitizer 观察越界位置：</li>
+</ol>
+<p><code>bash
+   gcc -O0 -g -fsanitize=address -o obo_vuln obo.c
+   ./obo_vuln</code></p>
+<ol start="2">
+<li>把第 13.3 节的例子编译后，用 200 个非零字节喂给 stdin，观察是否崩溃与是否打印出多余内容：</li>
+</ol>
+<p><code>bash
+   python -c "import sys; sys.stdout.buffer.write(b'A'*200)" | ./no_nul</code></p>
+<ol start="3">
+<li>用 GDB 观察栈上 buf 之后的字节，确认哪些字节被当成了字符串终止符：</li>
+</ol>
+<p><code>gdb
+   (gdb) x/16bx $rbp-0x40</code></p>
+<ol start="4">
+<li>
+<p>在自己的代码里检索所有字符串拷贝函数调用，逐一确认目标容量与源长度加一的关系。</p>
+</li>
+<li>
+<p>用 grep 检索循环上界，比较使用 &lt;= 与 &lt; 的位置，判断是否存在差一错误。</p>
+</li>
+</ol>
+<div class="pager"><a class="prev" href="ch12-指针与生命周期问题.html"><small>上一章</small><b>第 12 章 指针与对象生命周期</b></a><a class="next" href="ch14-格式化字符串漏洞.html"><small>下一章</small><b>第 14 章 格式化字符串漏洞</b></a></div>
+</main>
+<nav class="toc-right">
+<div class="t-h">本页目录</div>
+<a class="lv2" href="#131">13.1 越界读与越界写</a>
+<a class="lv2" href="#132">13.2 三类越界场景</a>
+<a class="lv2" href="#133">13.3 终止符缺失导致的越界</a>
+<a class="lv2" href="#134-off-by-one">13.4 off-by-one 的识别方法</a>
+<a class="lv2" href="#135-off-by-null-off-by-one">13.5 off-by-null 与 off-by-one</a>
+<a class="lv2" href="#136">13.6 两种结果：相邻对象还是不可访问页</a>
+<a class="lv2" href="#137">13.7 漏洞版与修复版</a>
+<a class="lv2" href="#138-realloc">13.8 动态数组扩容与 realloc 陷阱</a>
+<a class="lv2" href="#139">13.9 越界读如何转化为信息泄露</a>
+<a class="lv2" href="#1310">13.10 边界检查的三条实践规则</a>
+<a class="lv2" href="#1311">13.11 常见字符串与内存函数各自的边界行为</a>
+<a class="lv2" href="#_1">本章小结</a>
+<a class="lv2" href="#_2">动手实践</a>
+</nav>
+</div>
+</div>
+
+<div id="searchPanel"></div>
+<script>window.__SEARCH_INDEX__ = "../search-index.json";</script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

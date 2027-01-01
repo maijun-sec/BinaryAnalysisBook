@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 10 章 堆漏洞 | 二进制程序分析与 Pwn 入门</title>
+<meta name="description" content="第 10 章 堆漏洞 本章目标 ：看懂 glibc 的堆内存布局，区分 use-after-free、double free、off-by-one 等堆错误的成因与表现。 - 说清 chunk 结构、size 标志位，以及 tcache、fastbin、unsorted bin、small/large bin 的划分。">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="btn menu-btn" id="menuBtn" title="目录">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">BP</span><span>二进制程序分析与 Pwn 入门</span></a>
+  <span class="spacer"></span>
+  <div class="searchbox">
+    <input id="searchInput" type="search" placeholder="搜索全书内容…" autocomplete="off">
+    <kbd>Ctrl K</kbd>
+  </div>
+  <a class="btn" href="../figures.html">图示</a>
+  <button class="btn" id="themeBtn" title="切换主题">☾</button>
+</header>
+
+<aside class="sidebar">
+<div class="side-part">开始之前</div>
+<a class="side-link" href="../part0-start/ch00-如何使用这本书.html"><span class="num">00</span>第 0 章 如何使用这本书</a>
+<div class="side-part">第一部分 二进制分析基础</div>
+<a class="side-link" href="../part1-basics/ch01-认识二进制程序.html"><span class="num">01</span>第 1 章 认识二进制程序</a>
+<a class="side-link" href="../part1-basics/ch02-ELF文件格式.html"><span class="num">02</span>第 2 章 ELF 文件格式</a>
+<a class="side-link" href="../part1-basics/ch03-二进制如何被加载.html"><span class="num">03</span>第 3 章 二进制是如何被加载的</a>
+<a class="side-link" href="../part1-basics/ch04-x86-64汇编入门.html"><span class="num">04</span>第 4 章 x86-64 汇编入门</a>
+<a class="side-link" href="../part1-basics/ch05-栈与栈帧.html"><span class="num">05</span>第 5 章 栈与栈帧</a>
+<a class="side-link" href="../part1-basics/ch06-安全编译选项.html"><span class="num">06</span>第 6 章 安全编译选项</a>
+<a class="side-link" href="../part1-basics/ch07-第一次动手分析.html"><span class="num">07</span>第 7 章 第一次动手分析</a>
+<div class="side-part">第二部分 二进制漏洞介绍</div>
+<a class="side-link" href="ch08-内存布局与内存安全.html"><span class="num">08</span>第 8 章 内存布局与内存安全</a>
+<a class="side-link" href="ch09-栈溢出.html"><span class="num">09</span>第 9 章 栈缓冲区溢出</a>
+<a class="side-link active" href="ch10-堆漏洞.html"><span class="num">10</span>第 10 章 堆漏洞</a>
+<a class="side-link" href="ch11-整数溢出与回绕.html"><span class="num">11</span>第 11 章 整数溢出与回绕</a>
+<a class="side-link" href="ch12-指针与生命周期问题.html"><span class="num">12</span>第 12 章 指针与对象生命周期</a>
+<a class="side-link" href="ch13-越界访问与off-by-one.html"><span class="num">13</span>第 13 章 越界访问与 off-by-one</a>
+<a class="side-link" href="ch14-格式化字符串漏洞.html"><span class="num">14</span>第 14 章 格式化字符串漏洞</a>
+<a class="side-link" href="ch15-信息泄露.html"><span class="num">15</span>第 15 章 信息泄露</a>
+<a class="side-link" href="ch16-其他逻辑类漏洞.html"><span class="num">16</span>第 16 章 其他逻辑类漏洞</a>
+<div class="side-part">第三部分 漏洞利用</div>
+<a class="side-link" href="../part3-exploit/ch17-漏洞利用原理.html"><span class="num">17</span>第 17 章 漏洞利用的原理</a>
+<a class="side-link" href="../part3-exploit/ch18-ROP基础.html"><span class="num">18</span>第 18 章 ROP 基础</a>
+<a class="side-link" href="../part3-exploit/ch19-ret2libc与libc泄露.html"><span class="num">19</span>第 19 章 ret2libc 与 libc 泄露</a>
+<a class="side-link" href="../part3-exploit/ch20-GOT-PLT与ret2plt.html"><span class="num">20</span>第 20 章 GOT/PLT 与 ret2plt</a>
+<a class="side-link" href="../part3-exploit/ch21-格式化字符串漏洞利用.html"><span class="num">21</span>第 21 章 格式化字符串漏洞的利用</a>
+<a class="side-link" href="../part3-exploit/ch22-堆利用入门.html"><span class="num">22</span>第 22 章 堆利用入门</a>
+<a class="side-link" href="../part3-exploit/ch23-绕过保护.html"><span class="num">23</span>第 23 章 绕过保护机制</a>
+<a class="side-link" href="../part3-exploit/ch24-SROP与高级技巧.html"><span class="num">24</span>第 24 章 SROP 与进阶技巧</a>
+<a class="side-link" href="../part3-exploit/ch25-one_gadget与实战.html"><span class="num">25</span>第 25 章 one_gadget 与完整实战</a>
+<div class="side-part">第四部分 pwn 工具的使用</div>
+<a class="side-link" href="../part4-tools/ch26-静态分析工具.html"><span class="num">26</span>第 26 章 静态分析工具</a>
+<a class="side-link" href="../part4-tools/ch27-动态分析工具.html"><span class="num">27</span>第 27 章 动态分析工具</a>
+<a class="side-link" href="../part4-tools/ch28-Sanitizer与内存检测.html"><span class="num">28</span>第 28 章 Sanitizer 与内存检测</a>
+<a class="side-link" href="../part4-tools/ch29-模糊测试与自动发现.html"><span class="num">29</span>第 29 章 模糊测试与自动发现</a>
+<a class="side-link" href="../part4-tools/ch30-Pwntools使用.html"><span class="num">30</span>第 30 章 pwntools 使用</a>
+<a class="side-link" href="../part4-tools/ch31-环境搭建与工作流.html"><span class="num">31</span>第 31 章 环境搭建与工作流</a>
+<div class="side-part">第五部分 从入门到进阶</div>
+<a class="side-link" href="../part5-roadmap/ch32-学习路线图.html"><span class="num">32</span>第 32 章 学习路线图</a>
+<a class="side-link" href="../part5-roadmap/ch33-CTF解题工作流.html"><span class="num">33</span>第 33 章 CTF 解题工作流</a>
+<a class="side-link" href="../part5-roadmap/ch34-常用速查表.html"><span class="num">34</span>第 34 章 常用速查表</a>
+<a class="side-link" href="../part5-roadmap/ch35-进阶方向与资源.html"><span class="num">35</span>第 35 章 进阶方向与学习资源</a>
+</aside>
+
+<div class="main">
+<div class="page">
+<main class="content">
+<h1 id="10">第 10 章 堆漏洞</h1>
+<blockquote>
+<p><strong>本章目标</strong>：看懂 glibc 的堆内存布局，区分 use-after-free、double free、off-by-one 等堆错误的成因与表现。
+- 说清 chunk 结构、size 标志位，以及 tcache、fastbin、unsorted bin、small/large bin 的划分。
+- 解释 free 之后用户数据为何会被复用为链表指针。
+- 区分堆风水与堆喷洒两种堆布局操纵思路。</p>
+</blockquote>
+<h2 id="101">10.1 为什么堆比栈更难分析</h2>
+<p>栈内存是静态的：每次调用都从同一个位置开始放栈帧，变量偏移由编译器决定，跨运行完全一致。堆不是。堆（heap）由分配器（allocator）从一大块连续内存里切分出来的若干块（chunk）组成，块的顺序取决于分配与释放的历史：</p>
+<ol>
+<li><strong>分配顺序不确定</strong>：同一段逻辑里，先申请 A 再申请 B 与先申请 B 再申请 A，得到的地址顺序完全不同。</li>
+<li><strong>块会被复用</strong>：释放掉的 chunk 进入空闲链表，后续的 malloc 往往复用它们；因此「某地址现在的内容是什么」取决于此前发生过什么。</li>
+<li><strong>元数据与用户数据混在一起</strong>：chunk 头里存着大小与链表指针，这些字段位于相邻用户数据附近，一次越界写就可能改到它们。</li>
+<li><strong>还有别的来源</strong>：mmap 分配落在独立的映射区，与主堆相距很远；多线程时每个线程还可能有各自的 arena。</li>
+</ol>
+<p>结论是：堆利用必须同时理解分配器内部结构，这比栈溢出多了一层依赖。</p>
+<h2 id="102-glibc-chunk">10.2 glibc 的 chunk 结构</h2>
+<p><img alt="glibc 堆 chunk 结构与 bin 分类" src="../images/12-heap-chunk.svg" /></p>
+<p><strong>图 10-1 这张图要读的是 chunk 头部的 16 字节：prev_size 与 size 属于分配器，fd 与 bk 只在块空闲时有效，malloc 返回的指针指向 user data 的起始处。右侧列出四类空闲链表，它们是空闲块被回收后的去处。</strong></p>
+<p>对应的字段含义如下：</p>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>有效时机</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>prev_size</td>
+<td>前一块空闲时</td>
+<td>前一个 chunk 的大小</td>
+</tr>
+<tr>
+<td>size</td>
+<td>始终</td>
+<td>本 chunk 大小，低 3 位是标志位</td>
+</tr>
+<tr>
+<td>fd / bk</td>
+<td>本块空闲且在 bin 中</td>
+<td>空闲链表的相邻块指针</td>
+</tr>
+<tr>
+<td>user data</td>
+<td>始终</td>
+<td>交给用户的内存，malloc 返回的指针指向这里</td>
+</tr>
+</tbody>
+</table>
+<p>size 字段的低 3 位是标志位：bit0 是 PREV_INUSE（表示前一个 chunk 正在使用中，此时 prev_size 无意义），bit1 是 IS_MMAPPED（该块由 mmap 直接分配），bit2 是 NON_MAIN_ARENA（属于非主 arena）。因此一个 64 位 chunk 的真实大小等于 size 去掉低位标志后的值。</p>
+<p>在 64 位系统上，chunk 头占 16 字节，最小 chunk 尺寸是 32 字节（0x20），对应 24 字节可用空间；实际申请 25 字节就会占用 32 字节，浪费 7 字节。这类对齐规则决定了堆上相邻对象的实际间隔。</p>
+<h2 id="103">10.3 四类空闲链表</h2>
+<table>
+<thead>
+<tr>
+<th>链表</th>
+<th>覆盖范围</th>
+<th>特点</th>
+<th>首次出现</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>tcache</td>
+<td>各类小尺寸，每类最多 7 个</td>
+<td>单指针链表，最快也最常被攻击</td>
+<td>glibc 2.26 引入</td>
+</tr>
+<tr>
+<td>fastbin</td>
+<td>较小尺寸（默认 128 字节以内）</td>
+<td>LIFO，只用 fd 一个指针</td>
+<td>很早就有</td>
+</tr>
+<tr>
+<td>unsorted bin</td>
+<td>剩余大小无法精确匹配的块</td>
+<td>既是缓存也是排序中转站</td>
+<td>很早就有</td>
+</tr>
+<tr>
+<td>small / large bin</td>
+<td>按大小分档</td>
+<td>双向链表，small bin 按 16 字节粒度覆盖 1024 字节以内的块，large bin 覆盖更大的块</td>
+<td>很早就有</td>
+</tr>
+</tbody>
+</table>
+<p>glibc 的版本差异会直接改变利用面：2.26 引入 tcache 后，free 的块先进 tcache，链表结构简单且检查少；2.29 起 tcache 增加了 double free 检测；2.32 起空闲链表的指针启用了 safe-linking（把指针与堆地址右移 12 位后的值异或后再存），伪造链表指针的难度上升；2.34 起 __free_hook 与 __malloc_hook 被移除，这条经典的覆写钩子路线随之失效。</p>
+<h2 id="104-free">10.4 free 之后用户数据去哪了</h2>
+<p>关键机制是：<strong>块被释放后，原来的用户数据区被用来存放空闲链表的指针</strong>。</p>
+<div class="codehilite"><pre><span></span><code><span class="cm">/* （片段）教学用的 chunk 结构示意，取自 glibc malloc_chunk 的核心字段 */</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">malloc_chunk</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kt">size_t</span><span class="w"> </span><span class="n">prev_size</span><span class="p">;</span><span class="w">   </span><span class="cm">/* 前一块的大小（PREV_INUSE=0 时有效） */</span>
+<span class="w">    </span><span class="kt">size_t</span><span class="w"> </span><span class="n">size</span><span class="p">;</span><span class="w">        </span><span class="cm">/* 本块大小，低 3 位为标志位 */</span>
+<span class="w">    </span><span class="k">struct</span><span class="w"> </span><span class="nc">malloc_chunk</span><span class="w"> </span><span class="o">*</span><span class="n">fd</span><span class="p">;</span><span class="w">  </span><span class="cm">/* 前向指针（空闲且在 bin 中时有效） */</span>
+<span class="w">    </span><span class="k">struct</span><span class="w"> </span><span class="nc">malloc_chunk</span><span class="w"> </span><span class="o">*</span><span class="n">bk</span><span class="p">;</span><span class="w">  </span><span class="cm">/* 后向指针（空闲且在 bin 中时有效） */</span>
+<span class="p">};</span>
+
+<span class="cm">/* user data 与 fd 重叠的示意 */</span>
+<span class="kt">void</span><span class="w"> </span><span class="nf">show_reuse</span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">user_data</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="k">struct</span><span class="w"> </span><span class="nc">malloc_chunk</span><span class="w"> </span><span class="o">*</span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">malloc_chunk</span><span class="w"> </span><span class="o">*</span><span class="p">)(</span><span class="n">user_data</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">size_t</span><span class="p">));</span>
+<span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"size    = 0x%zx</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="o">-&gt;</span><span class="n">size</span><span class="p">);</span>
+<span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"fd      = %p</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="kt">void</span><span class="w"> </span><span class="o">*</span><span class="p">)</span><span class="n">c</span><span class="o">-&gt;</span><span class="n">fd</span><span class="p">);</span>
+<span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"bk      = %p</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="kt">void</span><span class="w"> </span><span class="o">*</span><span class="p">)</span><span class="n">c</span><span class="o">-&gt;</span><span class="n">bk</span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>在 tcache 中情况更简单：只有第一个字段被用作指向下一个空闲块的指针，其余字节保留着旧内容。这带来一个直观后果——<strong>释放后再分配同一块，旧数据的前几个字节可能仍然可见</strong>，这就是信息泄露的来源之一；反过来，如果程序在释放前没有清零敏感数据，这块内存就带着秘密在堆里游荡。</p>
+<h2 id="105">10.5 五类堆错误的成因与表现</h2>
+<table>
+<thead>
+<tr>
+<th>错误</th>
+<th>成因</th>
+<th>典型表现</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>UAF（释放后使用）</td>
+<td>free 后仍通过旧指针读写</td>
+<td>读到旧数据或新对象内容，写入会破坏新对象</td>
+</tr>
+<tr>
+<td>double free（重复释放）</td>
+<td>同一 chunk 被 free 两次</td>
+<td>glibc 2.29 起报 free(): double free detected in 2.29 并 abort；更早版本可能悄悄进入 tcache 造成链表自环</td>
+</tr>
+<tr>
+<td>DUP（双重使用指针）</td>
+<td>同一块内存被两个指针同时持有，其中一个被 free</td>
+<td>表面正常，实际已经产生悬垂指针，是 UAF 的伪装形态</td>
+</tr>
+<tr>
+<td>无效指针释放</td>
+<td>把未初始化或野指针传给 free</td>
+<td>free(): invalid pointer 或段错误</td>
+</tr>
+<tr>
+<td>heap off-by-one</td>
+<td>用户数据末尾多写 1 字节</td>
+<td>覆盖下一个 chunk 的 size 低字节，可能清掉 PREV_INUSE 等标志位</td>
+</tr>
+</tbody>
+</table>
+<p>需要澄清一点：<strong>给 free 传空指针不是漏洞</strong>。C 标准规定 free(NULL) 应当无副作用，glibc 也确实如此实现。真正的坑是把未初始化指针、野指针或已经失效的指针传给 free。</p>
+<h2 id="106-unlink">10.6 unlink 类攻击的前提</h2>
+<p>unlink 是分配器把一个空闲块从双向链表中摘下的操作。经典 unlink 攻击的做法是：伪造受害块的 fd 与 bk，使摘链动作把任意地址的内容当作指针写进任意地址。glibc 的版本演进如下：</p>
+<ul>
+<li><strong>2.32 之前</strong>：摘链时会检查 <code>FD-&gt;bk == P &amp;&amp; BK-&gt;fd == P</code>，所以伪造的指针必须互相指向对方，攻击者需要知道受害块附近的一个真实地址。</li>
+<li><strong>2.32 起</strong>：safe-linking 让 fd/bk 变成「把指针与堆地址右移 12 位后再异或」的形式，伪造指针必须先知道堆基址才能算对；同时链表指针不再直接指向目标。</li>
+</ul>
+<p>因此这类攻击的前提可以写成清单：</p>
+<ol>
+<li>目标 chunk 处于 unsorted bin 或 small/large bin（tcache 与 fastbin 的摘链逻辑不同，条件更简单但能力也不同）。</li>
+<li>攻击者能够写入堆内存，至少能改到受害块的 fd/bk 字段。</li>
+<li>攻击者知道至少一个位于堆上、位置可预测的真实指针。</li>
+<li>目标地址的写权限与可写内容满足被改写的要求。</li>
+</ol>
+<h2 id="107">10.7 堆风水与堆喷洒</h2>
+<p>这两个词常被混用，但含义不同：</p>
+<table>
+<thead>
+<tr>
+<th>手法</th>
+<th>做法</th>
+<th>目标</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>堆喷洒 heap spray</td>
+<td>反复申请同一尺寸、写入相同内容的对象，让某个地址上大概率落着想要的内容</td>
+<td>把可执行代码或数据「喷」到堆上，配合任意写提高命中概率</td>
+</tr>
+<tr>
+<td>堆风水 heap grooming</td>
+<td>精心编排 free 与 malloc 的顺序，让特定 chunk 落到特定位置和特定空闲链表</td>
+<td>精确控制相邻 chunk 的类型与顺序，配合 off-by-one 使用</td>
+</tr>
+</tbody>
+</table>
+<p>两者的差别是精确度：喷洒是概率性的，堆风水是确定性的。实际利用常常两者并用——先用风水把布局排好，再用喷洒提高成功率。</p>
+<h2 id="108-uaf-double-free">10.8 漏洞版与修复版：UAF 与 double free</h2>
+<div class="codehilite"><pre><span></span><code><span class="cm">/* 漏洞版：释放后继续使用；且两个指针指向同一块内存 */</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdio.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdlib.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string.h&gt;</span>
+
+<span class="k">struct</span><span class="w"> </span><span class="nc">user</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kt">char</span><span class="w"> </span><span class="n">name</span><span class="p">[</span><span class="mi">32</span><span class="p">];</span>
+<span class="p">};</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="k">struct</span><span class="w"> </span><span class="nc">user</span><span class="w"> </span><span class="o">*</span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">malloc</span><span class="p">(</span><span class="k">sizeof</span><span class="p">(</span><span class="o">*</span><span class="n">a</span><span class="p">));</span>
+<span class="w">    </span><span class="k">struct</span><span class="w"> </span><span class="nc">user</span><span class="w"> </span><span class="o">*</span><span class="n">b</span><span class="p">;</span>
+
+<span class="w">    </span><span class="n">strcpy</span><span class="p">(</span><span class="n">a</span><span class="o">-&gt;</span><span class="n">name</span><span class="p">,</span><span class="w"> </span><span class="s">"alice"</span><span class="p">);</span><span class="w">        </span><span class="cm">/* 缺少容量校验，是另一个独立问题 */</span>
+<span class="w">    </span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="p">;</span><span class="w">                           </span><span class="cm">/* 同一块内存出现第二个有效指针 */</span>
+<span class="w">    </span><span class="n">free</span><span class="p">(</span><span class="n">a</span><span class="p">);</span><span class="w">                         </span><span class="cm">/* 释放后 a、b 同时悬垂 */</span>
+
+<span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"%s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="o">-&gt;</span><span class="n">name</span><span class="p">);</span><span class="w">        </span><span class="cm">/* UAF：读取已释放内存 */</span>
+<span class="w">    </span><span class="n">free</span><span class="p">(</span><span class="n">b</span><span class="p">);</span><span class="w">                         </span><span class="cm">/* double free：再次释放同一块 */</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code><span class="cm">/* 修复版：单一所有权 + 释放后置空 + 有界拷贝 */</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdio.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdlib.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string.h&gt;</span>
+
+<span class="k">struct</span><span class="w"> </span><span class="nc">user</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kt">char</span><span class="w"> </span><span class="n">name</span><span class="p">[</span><span class="mi">32</span><span class="p">];</span>
+<span class="p">};</span>
+
+<span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">set_name</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">user</span><span class="w"> </span><span class="o">*</span><span class="n">u</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">src</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kt">size_t</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">strlen</span><span class="p">(</span><span class="n">src</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">u</span><span class="o">-&gt;</span><span class="n">name</span><span class="p">))</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">u</span><span class="o">-&gt;</span><span class="n">name</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w">  </span><span class="cm">/* 关键：留终止符 */</span>
+<span class="w">    </span><span class="n">memcpy</span><span class="p">(</span><span class="n">u</span><span class="o">-&gt;</span><span class="n">name</span><span class="p">,</span><span class="w"> </span><span class="n">src</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">);</span>
+<span class="w">    </span><span class="n">u</span><span class="o">-&gt;</span><span class="n">name</span><span class="p">[</span><span class="n">n</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sc">'\0'</span><span class="p">;</span><span class="w">                                     </span><span class="cm">/* 关键：显式终止 */</span>
+<span class="p">}</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="k">struct</span><span class="w"> </span><span class="nc">user</span><span class="w"> </span><span class="o">*</span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">malloc</span><span class="p">(</span><span class="k">sizeof</span><span class="p">(</span><span class="o">*</span><span class="n">a</span><span class="p">));</span>
+
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">a</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">    </span><span class="n">set_name</span><span class="p">(</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="s">"alice"</span><span class="p">);</span>
+
+<span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"%s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">a</span><span class="o">-&gt;</span><span class="n">name</span><span class="p">);</span>
+<span class="w">    </span><span class="n">free</span><span class="p">(</span><span class="n">a</span><span class="p">);</span>
+<span class="w">    </span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">NULL</span><span class="p">;</span><span class="w">                          </span><span class="cm">/* 关键：释放后置空，避免悬垂指针 */</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>修复版说明了三个要点：拷贝长度受容量约束、释放后指针立即置空、<strong>不再把同一块内存交给第二个指针</strong>（原漏洞版里的 b 被整个删掉，内存只由 a 一个所有者持有）。实际工程中更好的做法是用所有权清晰的容器管理对象，或用引用计数（第 12 章）让重复释放变得无害。</p>
+<p>观察堆行为的常用命令：</p>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>ldd<span class="w"> </span>--version<span class="w"> </span><span class="p">|</span><span class="w"> </span>head<span class="w"> </span>-1<span class="w">        </span><span class="c1"># 确认 glibc 版本</span>
+$<span class="w"> </span>gcc<span class="w"> </span>-O0<span class="w"> </span>-g<span class="w"> </span>-o<span class="w"> </span>uaf<span class="w"> </span>uaf.c<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>gdb<span class="w"> </span>-q<span class="w"> </span>./uaf
+<span class="o">(</span>gdb<span class="o">)</span><span class="w"> </span>b<span class="w"> </span>*main
+<span class="o">(</span>gdb<span class="o">)</span><span class="w"> </span>run
+<span class="o">(</span>gdb<span class="o">)</span><span class="w"> </span>p/x<span class="w"> </span>a
+<span class="o">(</span>gdb<span class="o">)</span><span class="w"> </span>p/x<span class="w"> </span>b
+<span class="o">(</span>gdb<span class="o">)</span><span class="w"> </span>x/4gx<span class="w"> </span>a-16<span class="w">              </span><span class="c1"># 观察 chunk 头部与已被复用的 fd/bk</span>
+</code></pre></div>
+
+<h2 id="109">10.9 堆上的相邻关系与尺寸取整</h2>
+<p>堆上「谁挨着谁」完全由分配顺序决定：先分配的块通常位于更低的地址，但一旦有块被释放并复用，这个规律随时会变。尺寸取整规则同样重要：</p>
+<ul>
+<li>64 位下 chunk 头占 16 字节，用户可用空间按 16 字节对齐向上取整（最小 chunk 为 0x20，可用 24 字节）。</li>
+<li>请求大小会向上取整到 16 字节的倍数，因此申请 25 字节与申请 32 字节占用同样的空间。</li>
+</ul>
+<p>这解释了 off-by-one 为什么格外危险：用户数据末尾多写的那一个字节，落点正好是下一个 chunk 的 size 字段最低字节。size 的低字节被改动后，分配器对该块大小的认知随之改变，后续的合并、拆分与释放都会走向不同的分支。</p>
+<h2 id="1010">10.10 观察堆布局的手段</h2>
+<table>
+<thead>
+<tr>
+<th>手段</th>
+<th>用法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GDB 打印指针</td>
+<td>p/x 观察 chunk 头部的 size 与 fd</td>
+</tr>
+<tr>
+<td>/proc/self/maps</td>
+<td>查看堆区范围与权限</td>
+</tr>
+<tr>
+<td>分配记录</td>
+<td>用 LD_PRELOAD 拦截 malloc 与 free，打印每次分配的大小与地址（仅教学用途）</td>
+</tr>
+</tbody>
+</table>
+<p>在 GDB 里最常用的一招是把用户指针回退 16 字节再看 chunk 头：用户指针减去 16 得到 prev_size 字段，再减去 8 得到 size 字段。把这两处打印出来，就能立刻判断一个块是否已被释放、进入了哪条空闲链表。</p>
+<h2 id="_1">本章小结</h2>
+<ul>
+<li>堆的布局由分配历史决定，块会被复用，元数据与用户数据相邻，因此比栈难推理。</li>
+<li>chunk 头是 prev_size 与 size，size 的低 3 位是 PREV_INUSE、IS_MMAPPED、NON_MAIN_ARENA 三个标志位。</li>
+<li>空闲块分 tcache、fastbin、unsorted bin、small/large bin 四类链表，tcache 自 glibc 2.26 起存在。</li>
+<li>释放后用户数据区会被复用为链表指针，旧数据可能残留，这是信息泄露与类型混淆的共同起点。</li>
+<li>double free 与 unlink 类攻击的可行性随 glibc 版本变化：2.29 加检测、2.32 加 safe-linking、2.34 移除 malloc 钩子。</li>
+</ul>
+<h2 id="_2">动手实践</h2>
+<ol>
+<li>确认本机 glibc 版本，并记录本章提到的三个版本节点：</li>
+</ol>
+<p><code>bash
+   ldd --version | head -1</code></p>
+<ol start="2">
+<li>
+<p>写一个程序，按固定顺序 malloc/free 一批 chunk，打印每个 chunk 的地址，观察复用现象。</p>
+</li>
+<li>
+<p>用 GDB 在 free 之后、再次 malloc 之前查看 chunk 的 user data 内容，确认它已被写成链表指针：</p>
+</li>
+</ol>
+<p><code>gdb
+   (gdb) break free
+   (gdb) run
+   (gdb) x/4gx $rdi-16</code></p>
+<ol start="4">
+<li>把第 10.8 节的漏洞版与修复版分别编译运行，比较输出差异：</li>
+</ol>
+<p><code>bash
+   gcc -O0 -g -o uaf_vuln uaf.c
+   gcc -O0 -g -o uaf_fixed uaf_fixed.c</code></p>
+<ol start="5">
+<li>用 pwntools（依赖版本大于等于 4.0）读出 libc 中关键符号的偏移，为后续章节的两段式攻击做准备：</li>
+</ol>
+<p><code>python
+   from pwn import *
+   libc = ELF('/lib/x86_64-linux-gnu/libc.so.6')
+   print('system  :', hex(libc.symbols['system']))
+   print('/bin/sh :', hex(next(libc.search(b'/bin/sh'))))</code></p>
+<div class="pager"><a class="prev" href="ch09-栈溢出.html"><small>上一章</small><b>第 9 章 栈缓冲区溢出</b></a><a class="next" href="ch11-整数溢出与回绕.html"><small>下一章</small><b>第 11 章 整数溢出与回绕</b></a></div>
+</main>
+<nav class="toc-right">
+<div class="t-h">本页目录</div>
+<a class="lv2" href="#101">10.1 为什么堆比栈更难分析</a>
+<a class="lv2" href="#102-glibc-chunk">10.2 glibc 的 chunk 结构</a>
+<a class="lv2" href="#103">10.3 四类空闲链表</a>
+<a class="lv2" href="#104-free">10.4 free 之后用户数据去哪了</a>
+<a class="lv2" href="#105">10.5 五类堆错误的成因与表现</a>
+<a class="lv2" href="#106-unlink">10.6 unlink 类攻击的前提</a>
+<a class="lv2" href="#107">10.7 堆风水与堆喷洒</a>
+<a class="lv2" href="#108-uaf-double-free">10.8 漏洞版与修复版：UAF 与 double free</a>
+<a class="lv2" href="#109">10.9 堆上的相邻关系与尺寸取整</a>
+<a class="lv2" href="#1010">10.10 观察堆布局的手段</a>
+<a class="lv2" href="#_1">本章小结</a>
+<a class="lv2" href="#_2">动手实践</a>
+</nav>
+</div>
+</div>
+
+<div id="searchPanel"></div>
+<script>window.__SEARCH_INDEX__ = "../search-index.json";</script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

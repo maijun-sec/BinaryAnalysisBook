@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 3 章 二进制是如何被加载的 | 二进制程序分析与 Pwn 入门</title>
+<meta name="description" content="第 3 章 二进制是如何被加载的 本章目标 读完本章，你能完整讲出一个程序从 execve 到进入 main 的全过程，并解释 PLT/GOT 的延迟绑定是怎么发生的。 说清 execve 之后内核做了哪几件事 解释 PT_INTERP 为什么会把入口点变成动态链接器而不是程序本身 列出 ld.so 处理 .dynam">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="btn menu-btn" id="menuBtn" title="目录">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">BP</span><span>二进制程序分析与 Pwn 入门</span></a>
+  <span class="spacer"></span>
+  <div class="searchbox">
+    <input id="searchInput" type="search" placeholder="搜索全书内容…" autocomplete="off">
+    <kbd>Ctrl K</kbd>
+  </div>
+  <a class="btn" href="../figures.html">图示</a>
+  <button class="btn" id="themeBtn" title="切换主题">☾</button>
+</header>
+
+<aside class="sidebar">
+<div class="side-part">开始之前</div>
+<a class="side-link" href="../part0-start/ch00-如何使用这本书.html"><span class="num">00</span>第 0 章 如何使用这本书</a>
+<div class="side-part">第一部分 二进制分析基础</div>
+<a class="side-link" href="ch01-认识二进制程序.html"><span class="num">01</span>第 1 章 认识二进制程序</a>
+<a class="side-link" href="ch02-ELF文件格式.html"><span class="num">02</span>第 2 章 ELF 文件格式</a>
+<a class="side-link active" href="ch03-二进制如何被加载.html"><span class="num">03</span>第 3 章 二进制是如何被加载的</a>
+<a class="side-link" href="ch04-x86-64汇编入门.html"><span class="num">04</span>第 4 章 x86-64 汇编入门</a>
+<a class="side-link" href="ch05-栈与栈帧.html"><span class="num">05</span>第 5 章 栈与栈帧</a>
+<a class="side-link" href="ch06-安全编译选项.html"><span class="num">06</span>第 6 章 安全编译选项</a>
+<a class="side-link" href="ch07-第一次动手分析.html"><span class="num">07</span>第 7 章 第一次动手分析</a>
+<div class="side-part">第二部分 二进制漏洞介绍</div>
+<a class="side-link" href="../part2-vulns/ch08-内存布局与内存安全.html"><span class="num">08</span>第 8 章 内存布局与内存安全</a>
+<a class="side-link" href="../part2-vulns/ch09-栈溢出.html"><span class="num">09</span>第 9 章 栈缓冲区溢出</a>
+<a class="side-link" href="../part2-vulns/ch10-堆漏洞.html"><span class="num">10</span>第 10 章 堆漏洞</a>
+<a class="side-link" href="../part2-vulns/ch11-整数溢出与回绕.html"><span class="num">11</span>第 11 章 整数溢出与回绕</a>
+<a class="side-link" href="../part2-vulns/ch12-指针与生命周期问题.html"><span class="num">12</span>第 12 章 指针与对象生命周期</a>
+<a class="side-link" href="../part2-vulns/ch13-越界访问与off-by-one.html"><span class="num">13</span>第 13 章 越界访问与 off-by-one</a>
+<a class="side-link" href="../part2-vulns/ch14-格式化字符串漏洞.html"><span class="num">14</span>第 14 章 格式化字符串漏洞</a>
+<a class="side-link" href="../part2-vulns/ch15-信息泄露.html"><span class="num">15</span>第 15 章 信息泄露</a>
+<a class="side-link" href="../part2-vulns/ch16-其他逻辑类漏洞.html"><span class="num">16</span>第 16 章 其他逻辑类漏洞</a>
+<div class="side-part">第三部分 漏洞利用</div>
+<a class="side-link" href="../part3-exploit/ch17-漏洞利用原理.html"><span class="num">17</span>第 17 章 漏洞利用的原理</a>
+<a class="side-link" href="../part3-exploit/ch18-ROP基础.html"><span class="num">18</span>第 18 章 ROP 基础</a>
+<a class="side-link" href="../part3-exploit/ch19-ret2libc与libc泄露.html"><span class="num">19</span>第 19 章 ret2libc 与 libc 泄露</a>
+<a class="side-link" href="../part3-exploit/ch20-GOT-PLT与ret2plt.html"><span class="num">20</span>第 20 章 GOT/PLT 与 ret2plt</a>
+<a class="side-link" href="../part3-exploit/ch21-格式化字符串漏洞利用.html"><span class="num">21</span>第 21 章 格式化字符串漏洞的利用</a>
+<a class="side-link" href="../part3-exploit/ch22-堆利用入门.html"><span class="num">22</span>第 22 章 堆利用入门</a>
+<a class="side-link" href="../part3-exploit/ch23-绕过保护.html"><span class="num">23</span>第 23 章 绕过保护机制</a>
+<a class="side-link" href="../part3-exploit/ch24-SROP与高级技巧.html"><span class="num">24</span>第 24 章 SROP 与进阶技巧</a>
+<a class="side-link" href="../part3-exploit/ch25-one_gadget与实战.html"><span class="num">25</span>第 25 章 one_gadget 与完整实战</a>
+<div class="side-part">第四部分 pwn 工具的使用</div>
+<a class="side-link" href="../part4-tools/ch26-静态分析工具.html"><span class="num">26</span>第 26 章 静态分析工具</a>
+<a class="side-link" href="../part4-tools/ch27-动态分析工具.html"><span class="num">27</span>第 27 章 动态分析工具</a>
+<a class="side-link" href="../part4-tools/ch28-Sanitizer与内存检测.html"><span class="num">28</span>第 28 章 Sanitizer 与内存检测</a>
+<a class="side-link" href="../part4-tools/ch29-模糊测试与自动发现.html"><span class="num">29</span>第 29 章 模糊测试与自动发现</a>
+<a class="side-link" href="../part4-tools/ch30-Pwntools使用.html"><span class="num">30</span>第 30 章 pwntools 使用</a>
+<a class="side-link" href="../part4-tools/ch31-环境搭建与工作流.html"><span class="num">31</span>第 31 章 环境搭建与工作流</a>
+<div class="side-part">第五部分 从入门到进阶</div>
+<a class="side-link" href="../part5-roadmap/ch32-学习路线图.html"><span class="num">32</span>第 32 章 学习路线图</a>
+<a class="side-link" href="../part5-roadmap/ch33-CTF解题工作流.html"><span class="num">33</span>第 33 章 CTF 解题工作流</a>
+<a class="side-link" href="../part5-roadmap/ch34-常用速查表.html"><span class="num">34</span>第 34 章 常用速查表</a>
+<a class="side-link" href="../part5-roadmap/ch35-进阶方向与资源.html"><span class="num">35</span>第 35 章 进阶方向与学习资源</a>
+</aside>
+
+<div class="main">
+<div class="page">
+<main class="content">
+<h1 id="3">第 3 章 二进制是如何被加载的</h1>
+<blockquote>
+<p><strong>本章目标</strong></p>
+<p>读完本章，你能完整讲出一个程序从 execve 到进入 main 的全过程，并解释 PLT/GOT 的延迟绑定是怎么发生的。</p>
+<ul>
+<li>说清 execve 之后内核做了哪几件事</li>
+<li>解释 PT_INTERP 为什么会把入口点变成动态链接器而不是程序本身</li>
+<li>列出 ld.so 处理 <code>.dynamic</code>、重定位和初始化数组的顺序</li>
+<li>讲明白 PLT/GOT 的首次调用与二次调用分别走了什么路径</li>
+<li>指出进入 main 之前经过的调用链</li>
+</ul>
+</blockquote>
+<h2 id="31-execve">3.1 execve：一切的开始</h2>
+<p>程序不是"被打开后就开始跑"的。所有 Unix 进程的启动都来自同一个系统调用：<code>execve(path, argv, envp)</code>。在 x86-64 Linux 上它的系统调用号是 59。</p>
+<p><code>execve</code> 的语义是：<strong>用 path 指向的程序替换当前进程的整个内存映像</strong>。成功时调用者不会返回，而是像新程序一样开始执行；进程 ID 不变，但内存、寄存器、打开的文件描述符（除那些标记为 close-on-exec 的）都被换掉了。</p>
+<p>内核侧的路径大致是 <code>execve</code> → <code>execveat_common</code> → <code>bprm_execve</code> → <code>load_elf_binary</code>。名字不重要，重要的是 <code>load_elf_binary</code> 里做的三件事：检查 ELF 头、建立新的地址空间、把控制权交出去。</p>
+<h2 id="32">3.2 内核建立新地址空间</h2>
+<p>内核读入 ELF 头，确认魔数、<code>e_type</code>、<code>e_machine</code> 与本机匹配（x86-64 上 <code>e_machine</code> 必须是 EM_X86_64），否则返回 <code>ENOEXEC</code>。然后：</p>
+<ol>
+<li><strong>读 Program Header</strong>。表项数在 <code>e_phnum</code>，每项 56 字节，起始偏移在 <code>e_phoff</code>。</li>
+<li><strong>为每个 PT_LOAD 段建立映射</strong>。内核用 <code>mmap</code> 把文件的对应区间映射到进程虚拟地址空间：<code>p_vaddr</code> 是起始虚拟地址，<code>p_offset</code> 是文件偏移，<code>p_filesz</code> 是从文件里取多少字节，<code>p_memsz</code> 是内存里占多少字节，<code>p_flags</code> 决定页权限。</li>
+<li><strong>处理 p_memsz 超出 p_filesz 的部分</strong>。这段在文件里没有内容（典型是 <code>.bss</code>），内核给它映射匿名零页，所以初值全是 0。</li>
+<li><strong>填充段之间的空隙</strong>。内核为 LOAD 段之间未使用的地址区间保留 <code>PROT_NONE</code> 的占位，这样后续的 <code>mmap</code> 或 <code>brk</code> 不会把已有段踩掉。</li>
+<li><strong>建立栈</strong>。内核在栈顶压入程序需要的启动信息，自顶向下依次是：辅助向量（auxv）、环境变量指针数组（envp）、环境变量字符串、参数指针数组（argv）、参数字符串、argc，以及一个用于对齐的字面零。</li>
+<li><strong>设置寄存器</strong>。内核把 <code>rdi</code> 设为 <code>path</code>、<code>rsi</code> 设为 <code>argv</code>、<code>rdx</code> 设为 <code>envp</code>，这正是 <code>execve</code> 的参数布局，便于后面跳进动态链接器时复用。</li>
+<li><strong>设置 FS 基准</strong>。x86-64 上线程局部存储通过 FS 段访问，内核要为新进程设置 FS base，这也是栈保护 canary 能工作在被调用者栈帧里的前提。</li>
+</ol>
+<p>内核建起来的地址空间大致是这样一副样子：栈在高处、代码和数据在低处，中间留给共享库和堆：</p>
+<p><img alt="进程虚拟地址空间布局" src="../images/03-process-memory-layout.svg" /></p>
+<p><strong>图 3-1 内核建立的进程虚拟地址空间，注意栈在最高地址并向下增长，堆向上增长</strong></p>
+<p>这张图在第 7 章会用 <code>vmmap</code> 实地验证一次，届时可以把静态布局和运行时布局对上。</p>
+<h2 id="33-pt_interp">3.3 PT_INTERP：入口点其实不是你的程序</h2>
+<p>如果 ELF 里有 PT_INTERP 段（以及与之对应的 <code>.interp</code> 节），内核会：</p>
+<ul>
+<li>读取 <code>.interp</code> 的内容，得到动态链接器的路径，典型是 <code>/lib64/ld-linux-x86-64.so.2</code>；</li>
+<li>把动态链接器本身也映射进新进程的地址空间；</li>
+<li><strong>把跳转目标改成动态链接器的入口点，而不是 ELF 头的 <code>e_entry</code></strong>。</li>
+</ul>
+<p>也就是说，动态链接程序的真实执行顺序是：内核 → ld.so → 程序的 <code>_start</code> → <code>main</code>。</p>
+<p>静态链接的程序没有 PT_INTERP，内核就直接跳到 <code>e_entry</code>。</p>
+<blockquote class="callout-tip">
+<p><strong>要点</strong></p>
+<ul>
+<li>ELF 头里的 <code>e_entry</code> 在动态链接程序里指向的是 <code>_start</code>（来自 crt1.o），内核并不直接用它，而是先跳 ld.so。</li>
+<li>这个细节解释了一个常见现象：gdb 里程序崩在 <code>__libc_start_main</code> 附近，往往说明栈上的返回地址被破坏了，而不是 libc 本身有问题。</li>
+</ul>
+</blockquote>
+<p><img alt="从 execve 到 main 的加载流程" src="../images/04-dynamic-linking-flow.svg" /></p>
+<p><strong>图 3-2 动态链接程序的加载顺序，注意第 3 步"跳转 ld.so"改变了入口的归属</strong></p>
+<h2 id="34-ldso">3.4 ld.so 干了什么</h2>
+<p>动态链接器（dynamic linker，glibc 里叫 <code>ld-linux-x86-64.so.2</code>）接手后，按顺序做下面几件事：</p>
+<p><strong>第一步，收集依赖。</strong> 从 <code>.dynamic</code> 里读 DT_NEEDED，得到需要哪些共享库。ld.so 会先查 <code>/etc/ld.so.cache</code>（由 <code>ldconfig</code> 生成），命中就直接用缓存里的路径和 inode，省掉逐目录搜索。</p>
+<p><strong>第二步，确定搜索顺序。</strong> 依赖树按广度优先展开：主程序 → 它的直接依赖 → 依赖的依赖。符号查找时，主程序的符号优先，同名符号取最先找到的那个。另外 <code>LD_PRELOAD</code> 指定的库会插到最前面。</p>
+<p><strong>第三步，处理重定位。</strong> <code>.dynamic</code> 里的 DT_RELA/DT_RELASZ 指向 <code>.rela.dyn</code>，DT_JMPREL/DT_PLTRELSZ 指向 <code>.rela.plt</code>。ld.so 逐条处理：</p>
+<table>
+<thead>
+<tr>
+<th>重定位类型</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>R_X86_64_RELATIVE</td>
+<td>把某个位置填成"基址 + 偏移"，PIE 的基础地址靠它修正</td>
+</tr>
+<tr>
+<td>R_X86_64_GLOB_DAT</td>
+<td>把 GOT 表项填成某个全局符号的地址</td>
+</tr>
+<tr>
+<td>R_X86_64_64</td>
+<td>填入绝对地址</td>
+</tr>
+<tr>
+<td>R_X86_64_PC32</td>
+<td>填入相对偏移</td>
+</tr>
+<tr>
+<td>R_X86_64_JUMP_SLOT</td>
+<td>延迟绑定的跳转槽，首次调用时才解析</td>
+</tr>
+</tbody>
+</table>
+<p><strong>第四步，跑初始化函数。</strong> 顺序是 <code>.preinit_array</code> → <code>.init</code> → <code>.init_array</code>。这些是全局构造器，在 <code>main</code> 之前执行。C++ 的全局对象构造就在这里完成。</p>
+<p><strong>第五步，交棒给 <code>__libc_start_main</code></strong>，由它调用 <code>main</code>。</p>
+<h2 id="35-plt-got">3.5 PLT 与 GOT：延迟绑定</h2>
+<p>PLT（Procedure Linkage Table，过程链接表）和 GOT（Global Offset Table，全局偏移表）配合实现<strong>延迟绑定（lazy binding）</strong>：外部函数在第一次被调用时才去解析符号。</p>
+<p>GOT 里除了每个外部函数一个表项，还有两个特殊的表项：GOT[1] 保存 <code>_dl_runtime_resolve</code> 的地址，GOT[2] 保存 link_map 指针（动态链接器用来定位所有已加载对象）。</p>
+<p>PLT 的结构是：第一个条目 PLT0 做公共入口，后续每个外部函数一个条目。PLT0 的作用是 <code>push GOT[1]; jmp *GOT[2]</code>。</p>
+<p><strong>第一次调用</strong>某个外部函数时：</p>
+<ol>
+<li>CPU 执行 <code>call plt_entry</code>，跳进 PLT 条目；</li>
+<li>PLT 条目执行 <code>jmp *GOT[n]</code>，此时 GOT[n] 还指向 PLT 条目自己下一条指令（<code>push n; jmp PLT0</code>）；</li>
+<li>于是把符号索引 n 压栈，跳进 PLT0；</li>
+<li>PLT0 把 <code>_dl_runtime_resolve</code> 的地址压栈，跳到 link_map 指向的动态链接器内部；</li>
+<li><code>_dl_runtime_resolve</code> 解析符号，把真实函数地址写回 GOT[n]，然后弹栈跳转到该函数。</li>
+</ol>
+<p><strong>第二次及以后调用</strong>：GOT[n] 已经被改写成真实函数地址，<code>jmp *GOT[n]</code> 直接跳过去，整条 PLT 链都不再经过。</p>
+<p>用 <code>-Wl,-z,now</code>（等价于 DT_BIND_NOW）可以关闭延迟绑定，让所有符号在启动时就全部解析完。</p>
+<blockquote class="callout-note">
+<p><strong>注意</strong></p>
+<ul>
+<li>GOT 表项在程序运行期间是<strong>可写的内存</strong>（除非开了 Full RELRO）。这正是 GOT 覆写类攻击的着力点，详见第 6 章的 RELRO 部分和第 23 号图示。</li>
+<li>PIE 程序的 GOT 初始值是一个"基址 + 偏移"的待修正值，靠 <code>R_X86_64_RELATIVE</code> 重定位在启动时修正。</li>
+</ul>
+</blockquote>
+<h2 id="36">3.6 静态链接与动态链接</h2>
+<table>
+<thead>
+<tr>
+<th>对比项</th>
+<th>静态链接</th>
+<th>动态链接</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>依赖</td>
+<td>不依赖外部 .so</td>
+<td>依赖运行时装载的 .so</td>
+</tr>
+<tr>
+<td>文件体积</td>
+<td>大，包含所用库代码</td>
+<td>小，库代码共享</td>
+</tr>
+<tr>
+<td>部署</td>
+<td>拷贝即用，版本自洽</td>
+<td>需保证库版本兼容</td>
+</tr>
+<tr>
+<td>PLT/GOT</td>
+<td>不存在</td>
+<td>存在</td>
+</tr>
+<tr>
+<td>符号</td>
+<td>全部在链接期解析完</td>
+<td>运行时解析</td>
+</tr>
+<tr>
+<td>ASLR 效果</td>
+<td>仅主程序基址随机</td>
+<td>主程序与库基址都随机</td>
+</tr>
+<tr>
+<td>调试</td>
+<td>名字都在文件里</td>
+<td>库函数名需要系统符号表</td>
+</tr>
+</tbody>
+</table>
+<p>静态链接用 <code>gcc -static</code>。它把用到的库代码整体拷进可执行文件，因此不需要 ld.so、没有 PLT/GOT、没有 <code>.interp</code>。</p>
+<blockquote class="callout-tip">
+<p><strong>要点</strong></p>
+<ul>
+<li>静态链接的程序不是"不能被分析"，恰恰相反：所有函数都在文件里，没有外部库带来的模糊地带，唯一的麻烦是文件大、地址空间布局更拥挤。</li>
+<li>glibc 的静态链接在用户信息查询等依赖 NSS 的功能上有限制，实践中常遇到 "Using 'getaddrinfo' in statically linked applications requires at runtime the shared libraries..." 这类警告。</li>
+</ul>
+</blockquote>
+<h2 id="37-main">3.7 进入 main 之前的调用链</h2>
+<p>一个动态链接的 glibc 程序，真实的调用链是：</p>
+<div class="codehilite"><pre><span></span><code>内核
+ └─ execve → load_elf_binary
+     └─ 跳转 ld-linux-x86-64.so.2 入口
+         └─ ld.so：依赖加载、重定位、.preinit_array/.init/.init_array
+             └─ _start                （来自 crt1.o，在主程序的 .text 里）
+                 └─ __libc_start_main
+                     └─ __libc_start_call_main
+                         └─ main
+                             └─ exit
+                                 └─ __run_exit_handlers → _exit
+</code></pre></div>
+
+<p><code>_start</code> 是 C 运行库（crt1.o）提供的程序入口，它做的事情很少但很关键：</p>
+<div class="codehilite"><pre><span></span><code><span class="nf">xor</span><span class="w">    </span><span class="no">ebp</span><span class="p">,</span><span class="w"> </span><span class="no">ebp</span><span class="w">            </span><span class="c1">; 把帧指针清零，让栈回溯以 NULL 结束</span>
+<span class="nf">mov</span><span class="w">    </span><span class="no">rdx</span><span class="p">,</span><span class="w"> </span><span class="no">r9</span><span class="w">              </span><span class="c1">; rtld_fini 传给 __libc_start_main</span>
+<span class="nf">pop</span><span class="w">    </span><span class="no">rsi</span><span class="w">                 </span><span class="c1">; argc</span>
+<span class="nf">mov</span><span class="w">    </span><span class="no">rdx</span><span class="p">,</span><span class="w"> </span><span class="no">rsp</span><span class="w">            </span><span class="c1">; argv</span>
+<span class="nf">and</span><span class="w">    </span><span class="no">rsp</span><span class="p">,</span><span class="w"> </span><span class="mi">-16</span><span class="w">            </span><span class="c1">; 栈指针 16 字节对齐</span>
+<span class="nf">push</span><span class="w">   </span><span class="no">rax</span>
+<span class="nf">push</span><span class="w">   </span><span class="no">rsp</span>
+<span class="nf">xor</span><span class="w">    </span><span class="no">r8d</span><span class="p">,</span><span class="w"> </span><span class="no">r8d</span><span class="w">             </span><span class="c1">; fini 为 NULL</span>
+<span class="nf">xor</span><span class="w">    </span><span class="no">ecx</span><span class="p">,</span><span class="w"> </span><span class="no">ecx</span><span class="w">             </span><span class="c1">; init 为 NULL</span>
+<span class="nf">lea</span><span class="w">    </span><span class="no">rdi</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="no">rip</span><span class="err">+</span><span class="no">main</span><span class="p">]</span><span class="w">      </span><span class="c1">; main 的地址</span>
+<span class="nf">call</span><span class="w">   </span><span class="no">__libc_start_main@GOTPCREL</span>
+</code></pre></div>
+
+<blockquote class="callout-danger">
+<p><strong>延伸</strong></p>
+<ul>
+<li><code>__libc_start_main</code> 会先调用 <code>.preinit_array</code>、<code>.init</code>、<code>.init_array</code> 里的函数，然后才进 <code>main</code>。</li>
+<li><code>__libc_start_call_main</code> 是 <strong>glibc 2.34</strong> 引入的中间层（更早的 glibc 由 <code>__libc_start_main</code> 直接调用 <code>main</code>）。看到这个符号出现在栈回溯里，说明目标用的是较新的 glibc。</li>
+<li><code>main</code> 返回后走的是 <code>exit()</code> 而不是直接 <code>_exit()</code>：它会执行 atexit 注册的回调、<code>atexit</code> 栈、以及 <code>.fini_array</code> 里的析构函数，最后才落到 <code>_exit</code>。这解释了为什么"程序已经 return 了但还在跑一会儿"。</li>
+<li>具体指令序列在不同 glibc 版本上有差异，上面是近年 glibc 的常见形态，仅用于建立心智模型。</li>
+</ul>
+</blockquote>
+<h2 id="_1">本章小结</h2>
+<ul>
+<li><code>execve</code>（x86-64 系统调用号 59）用新程序替换当前进程映像，内核不返回而是直接开始执行新程序。</li>
+<li>内核读 ELF 头校验、按 PT_LOAD 建立映射、用零页补齐 <code>.bss</code>、建立含 auxv 的初始栈，并把 FS base 指向新的 TLS。</li>
+<li>有 PT_INTERP 时，内核把控制权交给动态链接器而不是 <code>e_entry</code>；静态链接则直接跳 <code>e_entry</code>。</li>
+<li>ld.so 依次做：收集 DT_NEEDED 依赖、确定符号搜索顺序、处理 <code>.rela.dyn</code>/<code>.rela.plt</code> 重定位、运行 <code>.preinit_array</code>/<code>.init</code>/<code>.init_array</code>。</li>
+<li>PLT/GOT 的延迟绑定让外部函数第一次调用时经由 <code>_dl_runtime_resolve</code> 解析并回写 GOT，之后直接跳转。</li>
+<li>进入 main 之前的调用链是 <code>_start</code> → <code>__libc_start_main</code> → <code>__libc_start_call_main</code> → <code>main</code>。</li>
+</ul>
+<h2 id="_2">动手实践</h2>
+<ol>
+<li>观察 <code>.interp</code> 与动态依赖：</li>
+</ol>
+<p><code>bash
+   readelf -p .interp hello
+   readelf -d hello | head -20
+   ldd hello</code></p>
+<ol start="2">
+<li>找出 ld.so 实际打开的库文件：</li>
+</ol>
+<p><code>bash
+   ldd hello
+   LD_TRACE_LOADED_OBJECTS=1 ./hello</code></p>
+<ol start="3">
+<li>用 strace 观察加载过程中的系统调用（需安装 strace）：</li>
+</ol>
+<p><code>bash
+   strace -f -e trace=openat,mmap,mprotect,execve ./hello 2&gt;&amp;1 | head -40</code></p>
+<ol start="4">
+<li>对比静态与动态链接的产物结构：</li>
+</ol>
+<p><code>bash
+   gcc -O0 hello.c -o hello_dyn
+   gcc -O0 -static hello.c -o hello_static
+   ls -l hello_dyn hello_static
+   readelf -lW hello_static | grep -E "INTERP|LOAD"
+   readelf -SW hello_static | grep -E "plt|got|interp"</code></p>
+<ol start="5">
+<li>观察构造函数的执行顺序：</li>
+</ol>
+<p><code>bash
+   cat &gt; ctor.c &lt;&lt;'EOF'
+   #include &lt;stdio.h&gt;
+   __attribute__((constructor)) static void early(void) { puts("ctor"); }
+   int main(void) { puts("main"); return 0; }
+   EOF
+   gcc -O0 ctor.c -o ctor &amp;&amp; ./ctor
+   readelf -SW ctor | grep init_array</code></p>
+<div class="pager"><a class="prev" href="ch02-ELF文件格式.html"><small>上一章</small><b>第 2 章 ELF 文件格式</b></a><a class="next" href="ch04-x86-64汇编入门.html"><small>下一章</small><b>第 4 章 x86-64 汇编入门</b></a></div>
+</main>
+<nav class="toc-right">
+<div class="t-h">本页目录</div>
+<a class="lv2" href="#31-execve">3.1 execve：一切的开始</a>
+<a class="lv2" href="#32">3.2 内核建立新地址空间</a>
+<a class="lv2" href="#33-pt_interp">3.3 PT_INTERP：入口点其实不是你的程序</a>
+<a class="lv2" href="#34-ldso">3.4 ld.so 干了什么</a>
+<a class="lv2" href="#35-plt-got">3.5 PLT 与 GOT：延迟绑定</a>
+<a class="lv2" href="#36">3.6 静态链接与动态链接</a>
+<a class="lv2" href="#37-main">3.7 进入 main 之前的调用链</a>
+<a class="lv2" href="#_1">本章小结</a>
+<a class="lv2" href="#_2">动手实践</a>
+</nav>
+</div>
+</div>
+
+<div id="searchPanel"></div>
+<script>window.__SEARCH_INDEX__ = "../search-index.json";</script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

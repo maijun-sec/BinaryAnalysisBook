@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 1 章 认识二进制程序 | 二进制程序分析与 Pwn 入门</title>
+<meta name="description" content="第 1 章 认识二进制程序 本章目标 读完本章，你能说清一段 C 代码变成 CPU 可执行文件的全过程，并知道在这条链路上每个中间产物是什么、里面装了什么。 解释为什么 CPU 只执行机器码，以及汇编与机器码的关系 复述&quot;预处理 → 编译 → 汇编 → 链接 → 装载&quot;五个阶段各自的输入与输出 区分目标文件与可执行文件">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="btn menu-btn" id="menuBtn" title="目录">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">BP</span><span>二进制程序分析与 Pwn 入门</span></a>
+  <span class="spacer"></span>
+  <div class="searchbox">
+    <input id="searchInput" type="search" placeholder="搜索全书内容…" autocomplete="off">
+    <kbd>Ctrl K</kbd>
+  </div>
+  <a class="btn" href="../figures.html">图示</a>
+  <button class="btn" id="themeBtn" title="切换主题">☾</button>
+</header>
+
+<aside class="sidebar">
+<div class="side-part">开始之前</div>
+<a class="side-link" href="../part0-start/ch00-如何使用这本书.html"><span class="num">00</span>第 0 章 如何使用这本书</a>
+<div class="side-part">第一部分 二进制分析基础</div>
+<a class="side-link active" href="ch01-认识二进制程序.html"><span class="num">01</span>第 1 章 认识二进制程序</a>
+<a class="side-link" href="ch02-ELF文件格式.html"><span class="num">02</span>第 2 章 ELF 文件格式</a>
+<a class="side-link" href="ch03-二进制如何被加载.html"><span class="num">03</span>第 3 章 二进制是如何被加载的</a>
+<a class="side-link" href="ch04-x86-64汇编入门.html"><span class="num">04</span>第 4 章 x86-64 汇编入门</a>
+<a class="side-link" href="ch05-栈与栈帧.html"><span class="num">05</span>第 5 章 栈与栈帧</a>
+<a class="side-link" href="ch06-安全编译选项.html"><span class="num">06</span>第 6 章 安全编译选项</a>
+<a class="side-link" href="ch07-第一次动手分析.html"><span class="num">07</span>第 7 章 第一次动手分析</a>
+<div class="side-part">第二部分 二进制漏洞介绍</div>
+<a class="side-link" href="../part2-vulns/ch08-内存布局与内存安全.html"><span class="num">08</span>第 8 章 内存布局与内存安全</a>
+<a class="side-link" href="../part2-vulns/ch09-栈溢出.html"><span class="num">09</span>第 9 章 栈缓冲区溢出</a>
+<a class="side-link" href="../part2-vulns/ch10-堆漏洞.html"><span class="num">10</span>第 10 章 堆漏洞</a>
+<a class="side-link" href="../part2-vulns/ch11-整数溢出与回绕.html"><span class="num">11</span>第 11 章 整数溢出与回绕</a>
+<a class="side-link" href="../part2-vulns/ch12-指针与生命周期问题.html"><span class="num">12</span>第 12 章 指针与对象生命周期</a>
+<a class="side-link" href="../part2-vulns/ch13-越界访问与off-by-one.html"><span class="num">13</span>第 13 章 越界访问与 off-by-one</a>
+<a class="side-link" href="../part2-vulns/ch14-格式化字符串漏洞.html"><span class="num">14</span>第 14 章 格式化字符串漏洞</a>
+<a class="side-link" href="../part2-vulns/ch15-信息泄露.html"><span class="num">15</span>第 15 章 信息泄露</a>
+<a class="side-link" href="../part2-vulns/ch16-其他逻辑类漏洞.html"><span class="num">16</span>第 16 章 其他逻辑类漏洞</a>
+<div class="side-part">第三部分 漏洞利用</div>
+<a class="side-link" href="../part3-exploit/ch17-漏洞利用原理.html"><span class="num">17</span>第 17 章 漏洞利用的原理</a>
+<a class="side-link" href="../part3-exploit/ch18-ROP基础.html"><span class="num">18</span>第 18 章 ROP 基础</a>
+<a class="side-link" href="../part3-exploit/ch19-ret2libc与libc泄露.html"><span class="num">19</span>第 19 章 ret2libc 与 libc 泄露</a>
+<a class="side-link" href="../part3-exploit/ch20-GOT-PLT与ret2plt.html"><span class="num">20</span>第 20 章 GOT/PLT 与 ret2plt</a>
+<a class="side-link" href="../part3-exploit/ch21-格式化字符串漏洞利用.html"><span class="num">21</span>第 21 章 格式化字符串漏洞的利用</a>
+<a class="side-link" href="../part3-exploit/ch22-堆利用入门.html"><span class="num">22</span>第 22 章 堆利用入门</a>
+<a class="side-link" href="../part3-exploit/ch23-绕过保护.html"><span class="num">23</span>第 23 章 绕过保护机制</a>
+<a class="side-link" href="../part3-exploit/ch24-SROP与高级技巧.html"><span class="num">24</span>第 24 章 SROP 与进阶技巧</a>
+<a class="side-link" href="../part3-exploit/ch25-one_gadget与实战.html"><span class="num">25</span>第 25 章 one_gadget 与完整实战</a>
+<div class="side-part">第四部分 pwn 工具的使用</div>
+<a class="side-link" href="../part4-tools/ch26-静态分析工具.html"><span class="num">26</span>第 26 章 静态分析工具</a>
+<a class="side-link" href="../part4-tools/ch27-动态分析工具.html"><span class="num">27</span>第 27 章 动态分析工具</a>
+<a class="side-link" href="../part4-tools/ch28-Sanitizer与内存检测.html"><span class="num">28</span>第 28 章 Sanitizer 与内存检测</a>
+<a class="side-link" href="../part4-tools/ch29-模糊测试与自动发现.html"><span class="num">29</span>第 29 章 模糊测试与自动发现</a>
+<a class="side-link" href="../part4-tools/ch30-Pwntools使用.html"><span class="num">30</span>第 30 章 pwntools 使用</a>
+<a class="side-link" href="../part4-tools/ch31-环境搭建与工作流.html"><span class="num">31</span>第 31 章 环境搭建与工作流</a>
+<div class="side-part">第五部分 从入门到进阶</div>
+<a class="side-link" href="../part5-roadmap/ch32-学习路线图.html"><span class="num">32</span>第 32 章 学习路线图</a>
+<a class="side-link" href="../part5-roadmap/ch33-CTF解题工作流.html"><span class="num">33</span>第 33 章 CTF 解题工作流</a>
+<a class="side-link" href="../part5-roadmap/ch34-常用速查表.html"><span class="num">34</span>第 34 章 常用速查表</a>
+<a class="side-link" href="../part5-roadmap/ch35-进阶方向与资源.html"><span class="num">35</span>第 35 章 进阶方向与学习资源</a>
+</aside>
+
+<div class="main">
+<div class="page">
+<main class="content">
+<h1 id="1">第 1 章 认识二进制程序</h1>
+<blockquote>
+<p><strong>本章目标</strong></p>
+<p>读完本章，你能说清一段 C 代码变成 CPU 可执行文件的全过程，并知道在这条链路上每个中间产物是什么、里面装了什么。</p>
+<ul>
+<li>解释为什么 CPU 只执行机器码，以及汇编与机器码的关系</li>
+<li>复述"预处理 → 编译 → 汇编 → 链接 → 装载"五个阶段各自的输入与输出</li>
+<li>区分目标文件与可执行文件，知道链接器做了哪些事</li>
+<li>熟练使用 gcc 的 -E / -S / -c / -o / -g 参数停在链路的任意一步</li>
+<li>解释 strip 做了什么、没做什么</li>
+</ul>
+</blockquote>
+<h2 id="11-cpu">1.1 CPU 只认机器码</h2>
+<p>CPU 不认识 C 语言，也不认识变量、函数、指针。它只认识<strong>机器码（machine code）</strong>：一串固定长度的字节，每条字节对应一个"做什么"的指令，以及一组指定操作数来源与去向的编码。x86-64 的指令长度从 1 字节到 15 字节不等，绝大多数是 2~5 字节。</p>
+<p>汇编（assembly）是机器码的<strong>文本助记形式</strong>，不是另一种"能被执行的东西"：</p>
+<table>
+<thead>
+<tr>
+<th>汇编写法</th>
+<th>含义</th>
+<th>机器码（示意）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>mov rax, rbx</code></td>
+<td>把 rbx 的值复制到 rax</td>
+<td>48 89 D8</td>
+</tr>
+<tr>
+<td><code>ret</code></td>
+<td>从栈顶弹出返回地址并跳转</td>
+<td>C3</td>
+</tr>
+<tr>
+<td><code>nop</code></td>
+<td>什么也不做</td>
+<td>90</td>
+</tr>
+</tbody>
+</table>
+<p>助记符（mov、ret、jmp）方便人读，汇编器再把它们翻译成字节。C 的一条语句通常会变成好几条机器指令：</p>
+<div class="codehilite"><pre><span></span><code><span class="cm">/* 片段 */</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">b</span><span class="p">;</span>
+</code></pre></div>
+
+<p>对应到机器码层面，大致是"取 a 的值 → 取 b 的值 → 相加 → 存到 c"，具体展开成几条指令、怎么寻址，取决于编译器。</p>
+<p>这条链上存在一个"黑盒"：高级语言 → 机器码。做逆向和漏洞分析，本质上就是把黑盒打开，直接面对机器码。这也是本书从 ELF 文件和反汇编讲起的原因。</p>
+<blockquote class="callout-tip">
+<p><strong>要点</strong></p>
+<ul>
+<li>汇编不是"另一种程序"，它和机器码是同一件事的两种写法。</li>
+<li>编译器只负责翻译，不负责"保护"你；翻译结果的安全性由编译选项决定，见第 6 章。</li>
+<li>你在反汇编里看到的每一条指令，都对应源文件里某一行代码（可能是编译器自己生成的）。</li>
+</ul>
+</blockquote>
+<h2 id="12">1.2 从源码到可执行文件：五个阶段</h2>
+<p>一个 C 程序要跑起来，必须依次经过五个阶段。下面这张图给出了完整链路，以及每个阶段对应的中间产物。</p>
+<p><img alt="从源码到可执行文件的编译流程" src="../images/01-compile-pipeline.svg" /></p>
+<p><strong>图 1-1 编译链路的五个阶段与各自的中间产物，重点看每一步"输入什么、吐出什么"</strong></p>
+<p>各阶段的职责是：</p>
+<ol>
+<li><strong>预处理器（preprocessor）</strong>：纯文本级处理。展开 <code>#include</code>、<code>#define</code>、<code>#if</code> 等，把 <code>#include &lt;stdio.h&gt;</code> 变成头文件内容的逐字拷贝。产物是 <code>.i</code> 文件，仍然是合法 C 代码。</li>
+<li><strong>编译器（compiler）</strong>：语法与语义分析，把 C 翻译成汇编；同时做优化（把常量折叠、把数组访问改成更省的寻址方式等）。产物是 <code>.s</code> 文件，x86-64 Linux 上默认是 AT&amp;T 语法。</li>
+<li><strong>汇编器（assembler）</strong>：把汇编文本翻译成机器码，同时记录"这个指令里的操作数还需要链接时修补"这类信息。产物是 <code>.o</code> 目标文件，是 ELF 格式的。</li>
+<li><strong>链接器（linker）</strong>：把多个 <code>.o</code> 和库合并成一个可执行文件，解析符号、给每个符号分配最终地址。产物是可执行文件。</li>
+<li><strong>加载器（loader）</strong>：运行时把可执行文件的内容映射进进程的虚拟地址空间，准备好栈，跳转到入口点。动态链接的程序由 <code>ld.so</code> 承担这部分工作，详见第 3 章。</li>
+</ol>
+<p><code>gcc main.c -o hello</code> 一步到位，把上面四步全做完：</p>
+<div class="codehilite"><pre><span></span><code><span class="c1"># 停在预处理器之后：main.i</span>
+gcc<span class="w"> </span>-E<span class="w"> </span>main.c<span class="w"> </span>-o<span class="w"> </span>main.i
+<span class="c1"># 停在编译器之后：main.s（AT&amp;T 语法的汇编文本）</span>
+gcc<span class="w"> </span>-S<span class="w"> </span>main.c<span class="w"> </span>-o<span class="w"> </span>main.s
+<span class="c1"># 停在汇编器之后：main.o（ELF 目标文件，未链接）</span>
+gcc<span class="w"> </span>-c<span class="w"> </span>main.c<span class="w"> </span>-o<span class="w"> </span>main.o
+<span class="c1"># 完成链接：hello（ELF 可执行文件）</span>
+gcc<span class="w"> </span>main.o<span class="w"> </span>-o<span class="w"> </span>hello
+</code></pre></div>
+
+<p>用 <code>head</code> 看一眼 <code>main.i</code>，你会发现源文件只有十几行，但它膨胀成了上千行——stdio.h 的全部声明都被展开了。这就是"预处理是文本搬运"最直观的证据。</p>
+<blockquote class="callout-note">
+<p><strong>注意</strong></p>
+<ul>
+<li><code>gcc -c</code> 生成的 <code>.o</code> <strong>不能直接运行</strong>，它不是可执行文件。</li>
+<li><code>gcc -S</code> 生成的 <code>.s</code> 是<strong>文本</strong>，可以用编辑器打开逐行读；这一步是理解"编译器到底写了什么"的最佳入口。</li>
+</ul>
+</blockquote>
+<h2 id="13">1.3 目标文件与可执行文件：差在哪</h2>
+<p>目标文件（object file）和可执行文件都是 ELF 文件，但它们在 ELF 头里的 <code>e_type</code> 字段上就不一样。</p>
+<table>
+<thead>
+<tr>
+<th>类型</th>
+<th>e_type</th>
+<th>地址是否已确定</th>
+<th>能否直接运行</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>目标文件 <code>.o</code></td>
+<td>ET_REL</td>
+<td>否，符号地址待定</td>
+<td>不能</td>
+</tr>
+<tr>
+<td>可执行文件（非 PIE）</td>
+<td>ET_EXEC</td>
+<td>是</td>
+<td>能</td>
+</tr>
+<tr>
+<td>可执行文件（PIE）</td>
+<td>ET_DYN</td>
+<td>基址运行时定，内偏移确定</td>
+<td>能</td>
+</tr>
+<tr>
+<td>共享库 <code>.so</code></td>
+<td>ET_DYN</td>
+<td>同上</td>
+<td>被加载时用</td>
+</tr>
+</tbody>
+</table>
+<p>目标文件的关键特征是<strong>可重定位（relocatable）</strong>：它里面引用外部函数的地方，写的不是最终地址，而是一个"等着链接器来填"的占位。同时它保留了自己定义的符号，供别的目标文件引用。</p>
+<p>可以用 <code>readelf</code> 观察这个差别：</p>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>readelf<span class="w"> </span>-h<span class="w"> </span>main.o<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>Type
+<span class="w">  </span>Type:<span class="w">                              </span>REL<span class="w"> </span><span class="o">(</span>Relocatable<span class="w"> </span>file<span class="o">)</span>
+$<span class="w"> </span>readelf<span class="w"> </span>-h<span class="w"> </span>hello<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>Type
+<span class="w">  </span>Type:<span class="w">                              </span>EXEC<span class="w"> </span><span class="o">(</span>Executable<span class="w"> </span>file<span class="o">)</span>
+$<span class="w"> </span>readelf<span class="w"> </span>-h<span class="w"> </span>hello<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>Machine
+<span class="w">  </span>Machine:<span class="w">                           </span>Advanced<span class="w"> </span>Micro<span class="w"> </span>Devices<span class="w"> </span>X86-64
+</code></pre></div>
+
+<p>静态库 <code>.a</code> 只是若干目标文件的归档（用 <code>ar</code> 打包），链接器按需从中抽取成员。动态库 <code>.so</code> 则是 ET_DYN，可以被多个进程同时映射并共享同一份物理页。</p>
+<blockquote class="callout-tip">
+<p><strong>要点</strong></p>
+<ul>
+<li>目标文件里可以存在<strong>未定义符号</strong>（引用了但本文件没定义）；可执行文件里不允许有未定义的非弱符号，否则加载时会直接报错退出。</li>
+<li>目标文件保留完整的 <code>.symtab</code>，这正是调试和静态分析能拿到函数名的原因。</li>
+</ul>
+</blockquote>
+<h2 id="14">1.4 符号与重定位：链接器到底做了什么</h2>
+<p><strong>符号（symbol）</strong>是链接器的世界里的基本单位：一个函数或全局变量的名字，加上它的属性（全局、局部、弱、未定义）和它所在的位置。</p>
+<p>链接器的工作可以概括成两件事：</p>
+<ol>
+<li><strong>符号解析（symbol resolution）</strong>：把每个"未定义符号"绑定到某个"已定义符号"上。绑定对象可以是本程序的目标文件，也可以是某个库。</li>
+<li><strong>地址分配与重定位（relocation）</strong>：确定每个函数的最终地址，然后回头修改那些占位。</li>
+</ol>
+<p><strong>重定位表（relocation table）</strong>记录的就是"哪些字节需要改、怎么改"。例如源文件里写 <code>call printf</code>，在目标文件里这条指令的偏移字段先填 0，配套的 <code>.rela.text</code> 里有一条记录：把这个位置按"相对当前 PC 的偏移"修正，并加上符号 <code>printf</code> 的最终地址。链接完成后，这条记录才真正生效。</p>
+<p>弱符号（weak symbol）是符号体系里的一类特殊成员：它允许存在但允许被同名强符号覆盖，常用于"库提供一个默认实现，程序可以替换掉"的场景。</p>
+<p>符号表和字符串表在 ELF 里是配套的：<code>.symtab</code> 存符号条目，每个条目的名字用下标指向 <code>.strtab</code> 里的某个字符串。剥掉 <code>.strtab</code>，符号名就变成了无意义的偏移。</p>
+<h2 id="15-gcc">1.5 gcc 常用参数速查</h2>
+<div class="codehilite"><pre><span></span><code><span class="c1"># -E 只做预处理</span>
+gcc<span class="w"> </span>-E<span class="w"> </span>main.c<span class="w"> </span>-o<span class="w"> </span>main.i
+<span class="c1"># -S 只编译成汇编</span>
+gcc<span class="w"> </span>-S<span class="w"> </span>main.c<span class="w"> </span>-o<span class="w"> </span>main.s
+<span class="c1"># -c 只编译成目标文件，不链接</span>
+gcc<span class="w"> </span>-c<span class="w"> </span>main.c<span class="w"> </span>-o<span class="w"> </span>main.o
+<span class="c1"># -o 指定输出文件名</span>
+gcc<span class="w"> </span>-c<span class="w"> </span>main.c<span class="w"> </span>-o<span class="w"> </span>mylib.o
+<span class="c1"># -g 生成调试信息</span>
+gcc<span class="w"> </span>-g<span class="w"> </span>-O0<span class="w"> </span>main.c<span class="w"> </span>-o<span class="w"> </span>hello_dbg
+<span class="c1"># -O0 到 -O3 优化等级，-O0 不优化，便于对照源码</span>
+gcc<span class="w"> </span>-O2<span class="w"> </span>main.c<span class="w"> </span>-o<span class="w"> </span>hello_opt
+<span class="c1"># 一次编译多个源文件并链接</span>
+gcc<span class="w"> </span>-c<span class="w"> </span>a.c<span class="w"> </span>b.c
+gcc<span class="w"> </span>a.o<span class="w"> </span>b.o<span class="w"> </span>-o<span class="w"> </span>prog
+</code></pre></div>
+
+<p>几个容易踩的点：</p>
+<ul>
+<li><code>-c</code> 和 <code>-S</code> 都<strong>不包含链接步骤</strong>，所以单独用它们不会产生可执行文件。</li>
+<li><code>-o</code> 只是改名字，不会改变产物类型。<code>gcc -c main.c -o hello</code> 产出的是叫 <code>hello</code> 的<strong>目标文件</strong>，不是可执行文件。</li>
+<li><code>-g</code> 只是把调试信息写进额外的 <code>.debug_*</code> 节，<strong>不改变生成的机器码</strong>。<code>gcc -g</code> 和 <code>gcc</code> 的机器码通常完全一致。优化等级 <code>-O0</code>~ <code>-O3</code> 才是改变机器码的那个开关。</li>
+<li><code>-g</code> 和 <code>-O</code> 可以同时使用。两者一起用时，调试信息的行号映射可能对不上某些被优化掉的变量，这是调试时的常见困惑来源。</li>
+</ul>
+<blockquote class="callout-note">
+<p><strong>注意</strong></p>
+<ul>
+<li>加 <code>-Wall</code> 让编译器报告可疑写法，它不改变机器码，但能提前暴露很多 bug。</li>
+<li>想要一个可被调试器逐行单步的版本，习惯用 <code>gcc -g -O0</code>；想要一个性能正常的版本，用 <code>gcc -O2</code>。两者的反汇编差异正是第 5 章要讲的内容。</li>
+</ul>
+</blockquote>
+<h2 id="16-strip">1.6 调试信息与 strip</h2>
+<p>调试信息以 DWARF 格式存放，编译时由 <code>-g</code> 写入若干专用的节：<code>.debug_info</code>（类型与变量）、<code>.debug_line</code>（行号表）、<code>.debug_abbrev</code>、<code>.debug_str</code> 等。它们<strong>不占用运行时的进程内存</strong>，调试器是在需要时才去读取的。</p>
+<p><code>strip</code> 用来移除这些信息。它有几种常见用法，区别很重要：</p>
+<div class="codehilite"><pre><span></span><code><span class="c1"># 移除全部符号表和调试信息（发布版常见做法）</span>
+strip<span class="w"> </span>--strip-all<span class="w"> </span>prog
+<span class="c1"># 只移除调试信息，保留 .symtab（符号名还在）</span>
+strip<span class="w"> </span>--strip-debug<span class="w"> </span>prog
+<span class="c1"># 两者都不做，只是加标记</span>
+objcopy<span class="w"> </span>--only-keep-debug<span class="w"> </span>prog<span class="w"> </span>prog.debug
+</code></pre></div>
+
+<blockquote class="callout-warn">
+<p><strong>警告</strong></p>
+<ul>
+<li><code>strip --strip-all</code> 会同时干掉 <code>.symtab</code> 和 <code>.strtab</code>，之后 <code>nm</code> 就再也列不出函数名了。</li>
+<li>它<strong>不会</strong>动 <code>.dynsym</code> 和 <code>.dynstr</code>。这两个节是动态链接器 <code>ld.so</code> 运行时用来解析符号的，删掉它程序根本起不来。</li>
+<li>拿到一个 stripped 的二进制时，<code>nm</code> 只剩一串地址，<code>objdump -d</code> 里全是 <code>&lt;偏移+0x...&gt;</code> 这样的匿名标签。此时只能靠库函数的特征字节序列反推名字（FLIRT 签名匹配）或靠动态符号表拿到导入函数的名单。</li>
+</ul>
+</blockquote>
+<h2 id="17-elf">1.7 为什么漏洞分析必须从 ELF 入手</h2>
+<p>当一个程序发布出去，源码通常不会一起发布。你手里的只有那个可执行文件。所有你关心的问题，都得从二进制文件本身回答：</p>
+<table>
+<thead>
+<tr>
+<th>你想问的问题</th>
+<th>在二进制里由什么回答</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>这文件是什么、给哪台机器跑</td>
+<td>ELF 头的 <code>e_type</code>、<code>e_machine</code></td>
+</tr>
+<tr>
+<td>从哪开始执行</td>
+<td>ELF 头的 <code>e_entry</code></td>
+</tr>
+<tr>
+<td>运行时会被加载哪些库</td>
+<td><code>.dynamic</code> 里的 DT_NEEDED、<code>.interp</code> 节</td>
+</tr>
+<tr>
+<td>代码在哪、数据在哪</td>
+<td>Section Header 里的节划分与 Program Header 里的 LOAD 段</td>
+</tr>
+<tr>
+<td>栈上那个变量偏移多少</td>
+<td>反汇编 + 栈帧分析（第 5 章）</td>
+</tr>
+<tr>
+<td>某个函数被谁调用</td>
+<td><code>.rela</code> 重定位表 + 调用点的 <code>call</code> 指令</td>
+</tr>
+</tbody>
+</table>
+<p>漏洞分析还需要第三类信息：<strong>运行时的实际内存状态</strong>。因为地址随机化（ASLR）让每次运行的地址都不同，静态文件里给出的偏移必须和运行时的基址结合，才能变成真实地址。</p>
+<p>这就是本书的路线：</p>
+<ul>
+<li>第 2 章把 ELF 的结构和字段讲透；</li>
+<li>第 3 章讲清程序是怎么被加载起来的；</li>
+<li>第 4、5 章讲怎么读反汇编和栈帧；</li>
+<li>第 6 章讲编译选项带来的保护；</li>
+<li>第 7 章完整走一遍分析流程。</li>
+</ul>
+<h2 id="_1">本章小结</h2>
+<ul>
+<li>CPU 只执行机器码，汇编是机器码的文本形式，一行 C 语句通常对应多条指令。</li>
+<li>编译链路是预处理、编译、汇编、链接、装载五步，gcc 一步到位，但可以用 <code>-E</code>、<code>-S</code>、<code>-c</code> 停在任意一步。</li>
+<li>目标文件是 ET_REL，可重定位、地址未定、可以含未定义符号；可执行文件地址已定，可以直接运行。</li>
+<li>链接器的两件核心工作是符号解析与地址重定位，重定位表记录了"哪里要改、怎么改"。</li>
+<li><code>-g</code> 只写调试信息不改机器码；<code>strip --strip-all</code> 会删掉 <code>.symtab</code>，但删不掉动态链接必需的 <code>.dynsym</code>。</li>
+<li>源码丢失后，ELF 结构和反汇编是唯一的一手资料，漏洞分析的起点必然是二进制文件。</li>
+</ul>
+<h2 id="_2">动手实践</h2>
+<ol>
+<li>写一个只有 <code>main</code> 的 <code>hello.c</code>，编译并观察中间产物：</li>
+</ol>
+<p><code>bash
+   cat &gt; hello.c &lt;&lt;'EOF'
+   #include &lt;stdio.h&gt;
+   int main(void) {
+       int a = 1, b = 2;
+       printf("%d\n", a + b);
+       return 0;
+   }
+   EOF
+   gcc -E hello.c -o hello.i
+   gcc -S hello.c -o hello.s
+   gcc -c hello.c -o hello.o
+   gcc hello.o -o hello
+   wc -l hello.i hello.s
+   file hello.o hello</code></p>
+<ol start="2">
+<li>在 <code>hello.s</code> 里找到 <code>main</code> 的标签，确认它存在并且是汇编文本：</li>
+</ol>
+<p><code>bash
+   grep -n -A 20 "^main:" hello.s</code></p>
+<ol start="3">
+<li>比较目标文件与可执行文件的 ELF 类型和节的数量：</li>
+</ol>
+<p><code>bash
+   readelf -h hello.o | grep -E "Type|Machine"
+   readelf -h hello  | grep -E "Type|Machine"
+   readelf -S hello.o | grep -c "^[ ]*\[[ 0-9]*\]"
+   readelf -S hello  | grep -c "^[ ]*\[[ 0-9]*\]"</code></p>
+<ol start="4">
+<li>亲手体会符号表被剥离后的差别：</li>
+</ol>
+<p><code>bash
+   cp hello hello_stripped
+   strip --strip-all hello_stripped
+   nm hello        | head
+   nm hello_stripped | head
+   readelf --dyn-syms hello_stripped | head</code></p>
+<ol start="5">
+<li>试着用 <code>-g</code> 开关做一次对比，确认机器码不变而调试信息增减：</li>
+</ol>
+<p><code>bash
+   gcc -g -O0 hello.c -o hello_dbg
+   objdump -d hello | md5sum
+   objdump -d hello_dbg | md5sum
+   readelf -S hello_dbg | grep debug</code></p>
+<div class="pager"><a class="prev" href="../part0-start/ch00-如何使用这本书.html"><small>上一章</small><b>第 0 章 如何使用这本书</b></a><a class="next" href="ch02-ELF文件格式.html"><small>下一章</small><b>第 2 章 ELF 文件格式</b></a></div>
+</main>
+<nav class="toc-right">
+<div class="t-h">本页目录</div>
+<a class="lv2" href="#11-cpu">1.1 CPU 只认机器码</a>
+<a class="lv2" href="#12">1.2 从源码到可执行文件：五个阶段</a>
+<a class="lv2" href="#13">1.3 目标文件与可执行文件：差在哪</a>
+<a class="lv2" href="#14">1.4 符号与重定位：链接器到底做了什么</a>
+<a class="lv2" href="#15-gcc">1.5 gcc 常用参数速查</a>
+<a class="lv2" href="#16-strip">1.6 调试信息与 strip</a>
+<a class="lv2" href="#17-elf">1.7 为什么漏洞分析必须从 ELF 入手</a>
+<a class="lv2" href="#_1">本章小结</a>
+<a class="lv2" href="#_2">动手实践</a>
+</nav>
+</div>
+</div>
+
+<div id="searchPanel"></div>
+<script>window.__SEARCH_INDEX__ = "../search-index.json";</script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

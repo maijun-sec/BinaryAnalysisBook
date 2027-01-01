@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 26 章 静态分析工具 | 二进制程序分析与 Pwn 入门</title>
+<meta name="description" content="第 26 章 静态分析工具 本章目标 ：在不运行程序的前提下，用一组命令行工具看清一个 ELF 二进制的「家底」，并分清哪些结论只能靠动态分析确认。 - 用 file 、 readelf 、 objdump 判断文件类型、架构、链接方式与段节布局 - 用 nm 、 strings 、 ldd 摸清符号、字符串与依赖库 ">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="btn menu-btn" id="menuBtn" title="目录">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">BP</span><span>二进制程序分析与 Pwn 入门</span></a>
+  <span class="spacer"></span>
+  <div class="searchbox">
+    <input id="searchInput" type="search" placeholder="搜索全书内容…" autocomplete="off">
+    <kbd>Ctrl K</kbd>
+  </div>
+  <a class="btn" href="../figures.html">图示</a>
+  <button class="btn" id="themeBtn" title="切换主题">☾</button>
+</header>
+
+<aside class="sidebar">
+<div class="side-part">开始之前</div>
+<a class="side-link" href="../part0-start/ch00-如何使用这本书.html"><span class="num">00</span>第 0 章 如何使用这本书</a>
+<div class="side-part">第一部分 二进制分析基础</div>
+<a class="side-link" href="../part1-basics/ch01-认识二进制程序.html"><span class="num">01</span>第 1 章 认识二进制程序</a>
+<a class="side-link" href="../part1-basics/ch02-ELF文件格式.html"><span class="num">02</span>第 2 章 ELF 文件格式</a>
+<a class="side-link" href="../part1-basics/ch03-二进制如何被加载.html"><span class="num">03</span>第 3 章 二进制是如何被加载的</a>
+<a class="side-link" href="../part1-basics/ch04-x86-64汇编入门.html"><span class="num">04</span>第 4 章 x86-64 汇编入门</a>
+<a class="side-link" href="../part1-basics/ch05-栈与栈帧.html"><span class="num">05</span>第 5 章 栈与栈帧</a>
+<a class="side-link" href="../part1-basics/ch06-安全编译选项.html"><span class="num">06</span>第 6 章 安全编译选项</a>
+<a class="side-link" href="../part1-basics/ch07-第一次动手分析.html"><span class="num">07</span>第 7 章 第一次动手分析</a>
+<div class="side-part">第二部分 二进制漏洞介绍</div>
+<a class="side-link" href="../part2-vulns/ch08-内存布局与内存安全.html"><span class="num">08</span>第 8 章 内存布局与内存安全</a>
+<a class="side-link" href="../part2-vulns/ch09-栈溢出.html"><span class="num">09</span>第 9 章 栈缓冲区溢出</a>
+<a class="side-link" href="../part2-vulns/ch10-堆漏洞.html"><span class="num">10</span>第 10 章 堆漏洞</a>
+<a class="side-link" href="../part2-vulns/ch11-整数溢出与回绕.html"><span class="num">11</span>第 11 章 整数溢出与回绕</a>
+<a class="side-link" href="../part2-vulns/ch12-指针与生命周期问题.html"><span class="num">12</span>第 12 章 指针与对象生命周期</a>
+<a class="side-link" href="../part2-vulns/ch13-越界访问与off-by-one.html"><span class="num">13</span>第 13 章 越界访问与 off-by-one</a>
+<a class="side-link" href="../part2-vulns/ch14-格式化字符串漏洞.html"><span class="num">14</span>第 14 章 格式化字符串漏洞</a>
+<a class="side-link" href="../part2-vulns/ch15-信息泄露.html"><span class="num">15</span>第 15 章 信息泄露</a>
+<a class="side-link" href="../part2-vulns/ch16-其他逻辑类漏洞.html"><span class="num">16</span>第 16 章 其他逻辑类漏洞</a>
+<div class="side-part">第三部分 漏洞利用</div>
+<a class="side-link" href="../part3-exploit/ch17-漏洞利用原理.html"><span class="num">17</span>第 17 章 漏洞利用的原理</a>
+<a class="side-link" href="../part3-exploit/ch18-ROP基础.html"><span class="num">18</span>第 18 章 ROP 基础</a>
+<a class="side-link" href="../part3-exploit/ch19-ret2libc与libc泄露.html"><span class="num">19</span>第 19 章 ret2libc 与 libc 泄露</a>
+<a class="side-link" href="../part3-exploit/ch20-GOT-PLT与ret2plt.html"><span class="num">20</span>第 20 章 GOT/PLT 与 ret2plt</a>
+<a class="side-link" href="../part3-exploit/ch21-格式化字符串漏洞利用.html"><span class="num">21</span>第 21 章 格式化字符串漏洞的利用</a>
+<a class="side-link" href="../part3-exploit/ch22-堆利用入门.html"><span class="num">22</span>第 22 章 堆利用入门</a>
+<a class="side-link" href="../part3-exploit/ch23-绕过保护.html"><span class="num">23</span>第 23 章 绕过保护机制</a>
+<a class="side-link" href="../part3-exploit/ch24-SROP与高级技巧.html"><span class="num">24</span>第 24 章 SROP 与进阶技巧</a>
+<a class="side-link" href="../part3-exploit/ch25-one_gadget与实战.html"><span class="num">25</span>第 25 章 one_gadget 与完整实战</a>
+<div class="side-part">第四部分 pwn 工具的使用</div>
+<a class="side-link active" href="ch26-静态分析工具.html"><span class="num">26</span>第 26 章 静态分析工具</a>
+<a class="side-link" href="ch27-动态分析工具.html"><span class="num">27</span>第 27 章 动态分析工具</a>
+<a class="side-link" href="ch28-Sanitizer与内存检测.html"><span class="num">28</span>第 28 章 Sanitizer 与内存检测</a>
+<a class="side-link" href="ch29-模糊测试与自动发现.html"><span class="num">29</span>第 29 章 模糊测试与自动发现</a>
+<a class="side-link" href="ch30-Pwntools使用.html"><span class="num">30</span>第 30 章 pwntools 使用</a>
+<a class="side-link" href="ch31-环境搭建与工作流.html"><span class="num">31</span>第 31 章 环境搭建与工作流</a>
+<div class="side-part">第五部分 从入门到进阶</div>
+<a class="side-link" href="../part5-roadmap/ch32-学习路线图.html"><span class="num">32</span>第 32 章 学习路线图</a>
+<a class="side-link" href="../part5-roadmap/ch33-CTF解题工作流.html"><span class="num">33</span>第 33 章 CTF 解题工作流</a>
+<a class="side-link" href="../part5-roadmap/ch34-常用速查表.html"><span class="num">34</span>第 34 章 常用速查表</a>
+<a class="side-link" href="../part5-roadmap/ch35-进阶方向与资源.html"><span class="num">35</span>第 35 章 进阶方向与学习资源</a>
+</aside>
+
+<div class="main">
+<div class="page">
+<main class="content">
+<h1 id="26">第 26 章 静态分析工具</h1>
+<blockquote>
+<p><strong>本章目标</strong>：在不运行程序的前提下，用一组命令行工具看清一个 ELF 二进制的「家底」，并分清哪些结论只能靠动态分析确认。
+- 用 <code>file</code>、<code>readelf</code>、<code>objdump</code> 判断文件类型、架构、链接方式与段节布局
+- 用 <code>nm</code>、<code>strings</code>、<code>ldd</code> 摸清符号、字符串与依赖库
+- 在 radare2、Ghidra、IDA Pro 中定位函数并阅读伪代码
+- 识别静态分析的边界：哪些信息只能靠运行程序才能拿到</p>
+</blockquote>
+<h2 id="261">26.1 工具全景与最小起步组合</h2>
+<p>做 pwn 的第一件事永远是「看清目标」。二进制文件摆在面前，至少要知道它是什么架构、是否带符号、是否动态链接、有哪些保护开关、程序大致在做什么事。这些信息分两个来源：不用运行程序就能拿到的属于静态分析；必须运行起来才能观察的属于动态分析。</p>
+<p>本书把常用工具按用途分成四类，图 26-1 给出全景。</p>
+<p><img alt="pwn 常用工具地图" src="../images/30-toolchain-map.svg" /></p>
+<p><strong>图 26-1 pwn 常用工具地图：静态分析、动态分析、利用编写、检测与自动化四类工具的分工</strong></p>
+<p>图中最下面一行是本书推荐的起步顺序：<code>file</code> 看清文件类型，<code>checksec</code> 看清保护开关，<code>objdump</code> 与 <code>readelf</code> 看静态结构，<code>gdb</code> 看运行过程，<code>pwntools</code> 写利用脚本。其余工具（radare2、Ghidra、IDA、AFL++、libFuzzer 等）按需再学，一次全上反而拖慢进度。</p>
+<p>实际动手时，一次完整的静态分析通常按这个顺序推进：先用 <code>file</code> 判断文件类型与是否 stripped；再用 <code>checksec</code> 记录保护开关，决定后面要不要考虑泄露地址；然后用 <code>readelf</code> 看清段与节的布局，确认 PLT、GOT、.bss 在哪里；接着用 <code>strings</code> 找到程序里的提示语，判断输入输出的大致格式；最后用 <code>objdump</code> 或反汇编器逐个函数读逻辑，把可疑的内存操作标出来。</p>
+<p>这套流程有一个共同特征：每一步的输出都是下一步的输入。<code>strings</code> 给出的偏移可以直接喂给 <code>objdump -s</code> 查看上下文；<code>readelf</code> 给出的 .text 范围可以用来限定 <code>objdump</code> 的输出；<code>checksec</code> 的结论直接决定后面写利用的方向。</p>
+<blockquote class="callout-tip">
+<p><strong>要点</strong>
+- 静态分析的对象是「文件」，动态分析的对象是「进程」。
+- 静态分析给出的地址是文件内的虚拟地址，不是运行时的真实地址；PIE 打开时两者相差一个随机基址。</p>
+</blockquote>
+<h2 id="262-file">26.2 file：第一眼看清目标</h2>
+<p><code>file</code> 通过读取文件头部的魔数（magic number）判断文件类型。</p>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>file<span class="w"> </span>vuln
+vuln:<span class="w"> </span>ELF<span class="w"> </span><span class="m">64</span>-bit<span class="w"> </span>LSB<span class="w"> </span>pie<span class="w"> </span>executable,<span class="w"> </span>x86-64,<span class="w"> </span>version<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="o">(</span>SYSV<span class="o">)</span>,<span class="w"> </span>dynamically<span class="w"> </span>linked,
+interpreter<span class="w"> </span>/lib64/ld-linux-x86-64.so.2,<span class="w"> </span><span class="k">for</span><span class="w"> </span>GNU/Linux<span class="w"> </span><span class="m">3</span>.2.0,<span class="w"> </span>not<span class="w"> </span>stripped
+</code></pre></div>
+
+<p>逐项读这行输出：</p>
+<ul>
+<li><code>ELF 64-bit</code>：64 位 ELF；<code>LSB</code> 表示小端序。</li>
+<li><code>pie executable</code>：位置无关可执行文件，说明目标启用了 PIE，运行时基址随机。</li>
+<li><code>x86-64</code>：CPU 架构，决定用哪套 gadget、哪套调用约定。</li>
+<li><code>dynamically linked</code>：动态链接，会用到 libc，输出里因此带 <code>interpreter</code> 字段。</li>
+<li><code>interpreter</code>：动态链接器（ld.so）的路径。</li>
+<li><code>not stripped</code>：没有去掉符号表与调试信息，反汇编时能直接看到函数名。</li>
+</ul>
+<p>如果输出是 <code>statically linked</code>，说明目标静态链接，依赖 libc 的利用路线基本走不通；如果是 <code>stripped</code>，符号表已被删除，需要靠字符串与交叉引用重建函数边界。</p>
+<p><code>file</code> 同样能判断库文件。运行 <code>file libc.so.6</code> 会得到类似 <code>ELF 64-bit LSB shared object, x86-64, ...</code> 的输出，<code>shared object</code> 说明这是共享库而不是可执行文件。判断 libc 版本时，除了看 <code>ldd</code> 报的路径，还可以直接看库里的版本字符串：</p>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>strings<span class="w"> </span>libc.so.6<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span><span class="s1">'GNU C Library'</span>
+GNU<span class="w"> </span>C<span class="w"> </span>Library<span class="w"> </span><span class="o">(</span>Ubuntu<span class="w"> </span>GLIBC<span class="w"> </span><span class="m">2</span>.31-0ubuntu9.9<span class="o">)</span><span class="w"> </span>stable<span class="w"> </span>release<span class="w"> </span>version<span class="w"> </span><span class="m">2</span>.31.
+</code></pre></div>
+
+<p>这条命令在解包出来的、文件名已经不明确的 libc 上尤其有用。</p>
+<h2 id="263-readelfelf">26.3 readelf：ELF 的头、段、节与重定位</h2>
+<p><code>readelf</code> 只读取 ELF 结构，不反汇编任何代码，是「看清楚文件长什么样」的首选工具。</p>
+<p>最容易踩的坑是把段（segment）与节（section）混为一谈：<code>readelf -l</code> 打印的是程序头（segment），<code>readelf -S</code> 打印的是节头（section）。段是操作系统加载器关心的单位，节是链接器与调试器关心的单位，两者的数量和边界都不一样。</p>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>readelf<span class="w"> </span>-h<span class="w"> </span>vuln
+ELF<span class="w"> </span>Header:
+<span class="w">  </span>Magic:<span class="w">   </span>7f<span class="w"> </span><span class="m">45</span><span class="w"> </span>4c<span class="w"> </span><span class="m">46</span><span class="w"> </span><span class="m">02</span><span class="w"> </span><span class="m">01</span><span class="w"> </span><span class="m">01</span><span class="w"> </span><span class="m">00</span><span class="w"> </span><span class="m">00</span><span class="w"> </span><span class="m">00</span><span class="w"> </span><span class="m">00</span><span class="w"> </span><span class="m">00</span><span class="w"> </span><span class="m">00</span><span class="w"> </span><span class="m">00</span><span class="w"> </span><span class="m">00</span><span class="w"> </span><span class="m">00</span>
+<span class="w">  </span>Class:<span class="w">                             </span>ELF64
+<span class="w">  </span>Data:<span class="w">                              </span><span class="m">2</span><span class="err">'</span>s<span class="w"> </span>complement,<span class="w"> </span>little<span class="w"> </span>endian
+<span class="w">  </span>OS/ABI:<span class="w">                            </span>UNIX<span class="w"> </span>-<span class="w"> </span>System<span class="w"> </span>V
+<span class="w">  </span>Type:<span class="w">                              </span>DYN<span class="w"> </span><span class="o">(</span>Position-Independent<span class="w"> </span>Executable<span class="w"> </span>file<span class="o">)</span>
+<span class="w">  </span>Machine:<span class="w">                           </span>Advanced<span class="w"> </span>Micro<span class="w"> </span>Devices<span class="w"> </span>X86-64
+<span class="w">  </span>Version:<span class="w">                           </span>0x1
+<span class="w">  </span>Entry<span class="w"> </span>point<span class="w"> </span>address:<span class="w">               </span>0x1129
+<span class="w">  </span>...
+<span class="w">  </span>Number<span class="w"> </span>of<span class="w"> </span>section<span class="w"> </span>headers:<span class="w">         </span><span class="m">31</span>
+<span class="w">  </span>Number<span class="w"> </span>of<span class="w"> </span>program<span class="w"> </span>headers:<span class="w">         </span><span class="m">13</span>
+</code></pre></div>
+
+<p>（示意输出，地址与数量随编译环境变化。）<code>Type</code> 为 <code>DYN</code> 表示 PIE 可执行文件，<code>EXEC</code> 表示非 PIE。</p>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>readelf<span class="w"> </span>-S<span class="w"> </span>vuln<span class="w"> </span><span class="p">|</span><span class="w"> </span>head<span class="w"> </span>-20
+There<span class="w"> </span>are<span class="w"> </span><span class="m">31</span><span class="w"> </span>section<span class="w"> </span>headers,<span class="w"> </span>starting<span class="w"> </span>at<span class="w"> </span>offset<span class="w"> </span>0x2188:
+
+Section<span class="w"> </span>Headers:
+<span class="w">  </span><span class="o">[</span>Nr<span class="o">]</span><span class="w"> </span>Name<span class="w">              </span>Type<span class="w">            </span>Address<span class="w">          </span>Off<span class="w">    </span>Size<span class="w">   </span>ES<span class="w"> </span>Flg<span class="w"> </span>Lk<span class="w"> </span>Inf<span class="w"> </span>Al
+<span class="w">  </span><span class="o">[</span><span class="w"> </span><span class="m">1</span><span class="o">]</span><span class="w"> </span>.interp<span class="w">           </span>PROGBITS<span class="w">        </span><span class="m">0000000000000318</span><span class="w"> </span><span class="m">000318</span><span class="w"> </span>00001c<span class="w"> </span><span class="m">00</span><span class="w">   </span>A<span class="w">  </span><span class="m">0</span><span class="w">   </span><span class="m">0</span><span class="w">  </span><span class="m">1</span>
+<span class="w">  </span><span class="o">[</span><span class="m">14</span><span class="o">]</span><span class="w"> </span>.text<span class="w">             </span>PROGBITS<span class="w">        </span><span class="m">0000000000001129</span><span class="w"> </span><span class="m">001129</span><span class="w"> </span><span class="m">000123</span><span class="w"> </span><span class="m">00</span><span class="w">  </span>AX<span class="w">  </span><span class="m">0</span><span class="w">   </span><span class="m">0</span><span class="w"> </span><span class="m">16</span>
+<span class="w">  </span><span class="o">[</span><span class="m">15</span><span class="o">]</span><span class="w"> </span>.rodata<span class="w">           </span>PROGBITS<span class="w">        </span><span class="m">0000000000001250</span><span class="w"> </span><span class="m">001250</span><span class="w"> </span><span class="m">000045</span><span class="w"> </span><span class="m">00</span><span class="w">   </span>A<span class="w">  </span><span class="m">0</span><span class="w">   </span><span class="m">0</span><span class="w">  </span><span class="m">1</span>
+<span class="w">  </span><span class="o">[</span><span class="m">19</span><span class="o">]</span><span class="w"> </span>.dynamic<span class="w">          </span>DYNAMIC<span class="w">         </span>0000000000002de0<span class="w"> </span>002de0<span class="w"> </span><span class="m">000098</span><span class="w"> </span><span class="m">06</span><span class="w">  </span>WA<span class="w">  </span><span class="m">0</span><span class="w">   </span><span class="m">0</span><span class="w">  </span><span class="m">8</span>
+<span class="w">  </span><span class="o">[</span><span class="m">20</span><span class="o">]</span><span class="w"> </span>.got<span class="w">              </span>PROGBITS<span class="w">        </span>0000000000003fc0<span class="w"> </span>003fc0<span class="w"> </span><span class="m">000070</span><span class="w"> </span><span class="m">03</span><span class="w">  </span>WA<span class="w">  </span><span class="m">0</span><span class="w">   </span><span class="m">0</span><span class="w">  </span><span class="m">8</span>
+<span class="w">  </span><span class="o">[</span><span class="m">21</span><span class="o">]</span><span class="w"> </span>.data<span class="w">             </span>PROGBITS<span class="w">        </span><span class="m">0000000000004040</span><span class="w"> </span><span class="m">004040</span><span class="w"> </span><span class="m">000010</span><span class="w"> </span><span class="m">00</span><span class="w">  </span>WA<span class="w">  </span><span class="m">0</span><span class="w">   </span><span class="m">0</span><span class="w">  </span><span class="m">8</span>
+<span class="w">  </span><span class="o">[</span><span class="m">22</span><span class="o">]</span><span class="w"> </span>.bss<span class="w">              </span>NOBITS<span class="w">          </span><span class="m">0000000000004050</span><span class="w"> </span><span class="m">004050</span><span class="w"> </span><span class="m">000040</span><span class="w"> </span><span class="m">00</span><span class="w">  </span>WA<span class="w">  </span><span class="m">0</span><span class="w">   </span><span class="m">0</span><span class="w">  </span><span class="m">8</span>
+</code></pre></div>
+
+<p>要看的是 <code>.text</code>（代码）、<code>.rodata</code>（只读数据，字符串常量常在这里）、<code>.plt</code> 与 <code>.got</code>（动态链接的跳板与表项）、<code>.data</code> 与 <code>.bss</code>。</p>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>readelf<span class="w"> </span>-l<span class="w"> </span>vuln<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-A2<span class="w"> </span>GNU_STACK
+<span class="w">  </span>GNU_STACK<span class="w">      </span>0x00000000<span class="w">         </span>0x00000000<span class="w">         </span>0x00000000
+<span class="w">                 </span>0x00000000<span class="w">         </span>0x00000000<span class="w">  </span>RW<span class="w">     </span>0x1000
+</code></pre></div>
+
+<p><code>GNU_STACK</code> 段的权限里没有 <code>X</code>，说明栈不可执行，NX 生效。</p>
+<p>同一个输出里还有判断 RELRO（重定位只读保护）需要的两条线索：程序头中如果有 <code>GNU_RELRO</code> 段，说明存在部分 RELRO；动态段里如果出现 <code>BIND_NOW</code> 或 <code>FLAGS</code> 含 <code>NOW</code> 的条目，则说明是完全 RELRO。</p>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>readelf<span class="w"> </span>-l<span class="w"> </span>vuln<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-A1<span class="w"> </span>GNU_RELRO
+<span class="w">  </span>GNU_RELRO<span class="w">      </span>0x00002de0<span class="w">         </span>0x00402de0<span class="w">         </span>0x00402de0
+<span class="w">                 </span>0x00000220<span class="w">         </span>0x00000220<span class="w">  </span>R<span class="w">      </span>0x1000
+$<span class="w"> </span>readelf<span class="w"> </span>-d<span class="w"> </span>vuln<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-E<span class="w"> </span><span class="s1">'BIND_NOW|FLAGS'</span>
+<span class="w"> </span>0x000000006ffffffb<span class="w"> </span><span class="o">(</span>FLAGS<span class="o">)</span><span class="w">              </span>BIND_NOW
+</code></pre></div>
+
+<p>只有 <code>GNU_RELRO</code> 而没有 <code>BIND_NOW</code>，属于部分 RELRO，此时 GOT 仍然可写；两者都有就是完全 RELRO，GOT 被改成只读，写 GOT 这条路就断了。</p>
+<p>另外三个高频选项：</p>
+<table>
+<thead>
+<tr>
+<th>选项</th>
+<th>看什么</th>
+<th>典型用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>-s</code></td>
+<td>符号表（.symtab 与 .dynsym）</td>
+<td>找函数名，确认是否 stripped</td>
+</tr>
+<tr>
+<td><code>-r</code></td>
+<td>重定位表</td>
+<td>看 GOT 中待填的动态符号</td>
+</tr>
+<tr>
+<td><code>-d</code></td>
+<td>动态段 .dynamic</td>
+<td>看依赖库、RUNPATH、RELRO</td>
+</tr>
+</tbody>
+</table>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>readelf<span class="w"> </span>-d<span class="w"> </span>vuln<span class="w"> </span><span class="p">|</span><span class="w"> </span>head<span class="w"> </span>-6
+Dynamic<span class="w"> </span>section<span class="w"> </span>at<span class="w"> </span>offset<span class="w"> </span>0x2de8<span class="w"> </span>contains<span class="w"> </span><span class="m">25</span><span class="w"> </span>entries:
+<span class="w">  </span>Tag<span class="w">        </span>Type<span class="w">                         </span>Name/Value
+<span class="w"> </span>0x0000000000000001<span class="w"> </span><span class="o">(</span>NEEDED<span class="o">)</span><span class="w">             </span>Shared<span class="w"> </span>library:<span class="w"> </span><span class="o">[</span>libc.so.6<span class="o">]</span>
+<span class="w"> </span>0x000000000000001c<span class="w"> </span><span class="o">(</span>RUNPATH<span class="o">)</span><span class="w">            </span>Library<span class="w"> </span>runpath:<span class="w"> </span><span class="o">[</span>/lib/x86_64-linux-gnu<span class="o">]</span>
+</code></pre></div>
+
+<p><code>readelf -s</code> 能看到未定义的动态符号，例如 <code>puts@GLIBC_2.2.5</code>；<code>readelf -r</code> 能看到 <code>.rela.plt</code> 中 <code>puts</code> 对应的 <code>R_X86_64_JUMP_SLOT</code> 重定位项，那正是延迟绑定时第一次调用 <code>puts</code> 会被填写的 GOT 表项。</p>
+<h2 id="264-objdump">26.4 objdump：反汇编与内嵌信息</h2>
+<p><code>objdump</code> 把机器码还原成指令，是最基础的「看反汇编」工具。</p>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>objdump<span class="w"> </span>-d<span class="w"> </span>-M<span class="w"> </span>intel<span class="w"> </span>--no-show-raw-insn<span class="w"> </span>./vuln
+<span class="m">0000000000001129</span><span class="w"> </span>&lt;vuln&gt;:
+<span class="w">  </span><span class="m">1129</span>:<span class="w">  </span>mov<span class="w">    </span>rbp,rsp
+<span class="w">  </span>112c:<span class="w">  </span>sub<span class="w">    </span>rsp,0x40
+<span class="w">  </span>...
+<span class="w">  </span><span class="m">1150</span>:<span class="w">  </span>lea<span class="w">    </span>rdi,<span class="o">[</span>rip+0x27<span class="o">]</span>
+<span class="w">  </span><span class="m">1157</span>:<span class="w">  </span>call<span class="w">   </span>10e0<span class="w"> </span>&lt;puts@plt&gt;
+<span class="w">  </span>115c:<span class="w">  </span>lea<span class="w">    </span>rsi,<span class="o">[</span>rsp+0x8<span class="o">]</span>
+<span class="w">  </span><span class="m">1161</span>:<span class="w">  </span>mov<span class="w">    </span>rdi,rsp
+<span class="w">  </span><span class="m">1164</span>:<span class="w">  </span>call<span class="w">   </span>10e0<span class="w"> </span>&lt;puts@plt&gt;
+</code></pre></div>
+
+<p>（示意输出，地址随编译环境变化。）几个必须记住的选项：</p>
+<ul>
+<li><code>-d</code>：只反汇编含可执行代码的节，输出干净，适合逐个函数看。</li>
+<li><code>-D</code>：反汇编所有节，包括 <code>.data</code> 这种纯数据节，会出现大量看不懂的指令；用来看 <code>.init_array</code> 里塞的函数指针反而有用。</li>
+<li><code>-M intel</code>：切换成 Intel 语法。<code>objdump</code> 默认输出 AT&amp;T 语法，两者的寄存器顺序相反：AT&amp;T 写成 <code>mov %rsp,%rbp</code>，Intel 写成 <code>mov rbp,rsp</code>。本书统一使用 Intel 语法。</li>
+<li><code>-j .text</code>：只处理指定节。</li>
+<li><code>-s</code>：以「十六进制 + ASCII」形式转储节的原始内容。</li>
+<li><code>-x</code>：打印所有文件头。</li>
+<li><code>--dwarf=info</code>：打印 DWARF 调试信息，要求目标带 <code>-g</code> 编译。</li>
+</ul>
+<p>另外两个常用组合：<code>objdump -d -r --start-address=0x1129 --stop-address=0x1165 ./vuln</code> 只打印指定地址区间，并在每条指令后附带重定位注解（形如 <code>R_X86_64_PLT32</code>），这是看清 PLT 跳板如何调用外部函数的关键；<code>objdump -d -M intel -j .plt</code> 则单独把 PLT 段反汇编出来。</p>
+<h2 id="265-nmstrings-ldd">26.5 nm、strings 与 ldd</h2>
+<p><code>nm</code> 列符号表，是 <code>readelf -s</code> 的轻量替代。</p>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>nm<span class="w"> </span>./vuln<span class="w"> </span><span class="p">|</span><span class="w"> </span>head<span class="w"> </span>-5
+<span class="m">0000000000001129</span><span class="w"> </span>T<span class="w"> </span>vuln
+<span class="m">0000000000001157</span><span class="w"> </span>T<span class="w"> </span>main
+<span class="w">                 </span>U<span class="w"> </span>puts@GLIBC_2.2.5
+$<span class="w"> </span>nm<span class="w"> </span>-D<span class="w"> </span>./vuln<span class="w"> </span><span class="p">|</span><span class="w"> </span>head<span class="w"> </span>-3
+<span class="w">                 </span>U<span class="w"> </span>puts@GLIBC_2.2.5
+<span class="w">                 </span>U<span class="w"> </span>__libc_start_main@GLIBC_2.34
+</code></pre></div>
+
+<p><code>T</code> 表示代码段里的全局符号，<code>U</code> 表示未定义（运行时由动态链接器填入）。<code>nm -D</code> 只看动态符号表，<code>nm -u</code> 只列未定义符号。</p>
+<p><code>strings</code> 按「连续可打印字符」提取字符串，是猜程序功能最快的手段。</p>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>strings<span class="w"> </span>-t<span class="w"> </span>x<span class="w"> </span>./vuln<span class="w"> </span><span class="p">|</span><span class="w"> </span>head<span class="w"> </span>-5
+<span class="w">    </span>3f8<span class="w"> </span>/lib64/ld-linux-x86-64.so.2
+<span class="w">    </span><span class="m">426</span><span class="w"> </span>libc.so.6
+<span class="w">    </span>43c<span class="w"> </span>Hello,<span class="w"> </span>%s
+<span class="w">    </span>45c<span class="w"> </span>What<span class="w"> </span>is<span class="w"> </span>your<span class="w"> </span>name?
+</code></pre></div>
+
+<p><code>-t x</code> 以十六进制打印偏移，方便和 <code>objdump</code> 的地址对照。默认只提取长度不小于 4 的连续可打印字符。</p>
+<p>其他常用形态：<code>strings -n 8</code> 把最小长度提到 8，过滤掉短噪声；<code>strings -e l</code> 按 16 位小端编码提取宽字符；<code>strings -a</code> 扫描整个文件而不是只扫数据段。若只想看某个节里的字符串，<code>readelf -p .rodata ./vuln</code> 更直接，它会把该节中的可打印字符串按偏移列出来。</p>
+<p>C++ 程序可以用 <code>nm -C</code> 把修饰过的符号还原成可读形式（例如 <code>_Z3foov</code> 还原成 <code>foo()</code>），交叉引用也因此好读很多。</p>
+<p><code>ldd</code> 列出依赖的共享库：</p>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>ldd<span class="w"> </span>./vuln
+<span class="w">    </span>linux-vdso.so.1<span class="w"> </span><span class="o">(</span>0x00000000<span class="o">)</span>
+<span class="w">    </span>libc.so.6<span class="w"> </span><span class="o">=</span>&gt;<span class="w"> </span>/lib/x86_64-linux-gnu/libc.so.6<span class="w"> </span><span class="o">(</span>0x00007f8c<span class="o">)</span>
+<span class="w">    </span>/lib64/ld-linux-x86-64.so.2<span class="w"> </span><span class="o">(</span>0x00007f8c<span class="o">)</span>
+</code></pre></div>
+
+<blockquote class="callout-warn">
+<p><strong>警告</strong>
+- <code>ldd</code> 的实现方式是把目标程序交给动态链接器跑一遍并设置 <code>LD_TRACE_LOADED_OBJECTS</code>，对不可信的二进制存在执行风险。稳妥做法是用 <code>objdump -p ./vuln | grep NEEDED</code> 查看依赖，或者在容器里查看。</p>
+</blockquote>
+<h2 id="266-radare2">26.6 radare2：命令行里的交互式反汇编器</h2>
+<p>radare2（命令 <code>r2</code>）是脚本友好的交互式反汇编器，功能上覆盖了 IDA 的一大半。</p>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>r2<span class="w"> </span>-A<span class="w"> </span>./vuln
+<span class="o">[</span>0x00001129<span class="o">]</span>&gt;<span class="w"> </span>afl
+0x00001129<span class="w"> </span>0x0000006c<span class="w"> </span>0x00000000<span class="w"> </span>vuln
+0x00001157<span class="w"> </span>0x0000004a<span class="w"> </span>0x00000000<span class="w"> </span>main
+<span class="o">[</span>0x00001129<span class="o">]</span>&gt;<span class="w"> </span>s<span class="w"> </span>main
+<span class="o">[</span>0x00001157<span class="o">]</span>&gt;<span class="w"> </span>pdf
+<span class="o">[</span>0x00001129<span class="o">]</span>&gt;<span class="w"> </span>pdf<span class="w"> </span>@<span class="w"> </span>vuln
+<span class="o">[</span>0x00001129<span class="o">]</span>&gt;<span class="w"> </span>iz
+<span class="o">[</span>0x00001129<span class="o">]</span>&gt;<span class="w"> </span>iIj
+</code></pre></div>
+
+<p>几个必须记住的命令：</p>
+<ul>
+<li><code>afl</code>：列出分析出的所有函数，首列是地址，末列是函数名。</li>
+<li><code>s</code> 加符号名：把当前偏移移动到该符号。</li>
+<li><code>pdf</code>：打印当前函数的反汇编；配合 <code>pdf @ main</code> 可以直接指定符号。</li>
+<li><code>iz</code>：列出数据段中的字符串。</li>
+<li><code>iIj</code>：以 JSON 输出文件信息，方便脚本解析。</li>
+<li><code>aaa</code>：重新做一遍全量分析（<code>-A</code> 启动时已经自动执行过一次）。</li>
+</ul>
+<p>再补充三条做交叉引用和筛选时最有用的命令：<code>axt</code> 列出「谁引用了当前地址」，<code>axf</code> 列出「当前地址引用了谁」，两者配合可以手工搭出调用图；<code>afl~main</code> 用波浪号对命令输出做过滤，等价于在管道里 grep。</p>
+<p>radare2 的强项是命令行批处理，配合 <code>-qc '命令'</code> 可以把分析结果直接吐进管道。</p>
+<h2 id="267-ghidra-ida-pro">26.7 Ghidra 与 IDA Pro</h2>
+<p>图形化逆向工具的共同工作流是四步：导入文件、自动分析、浏览函数列表、阅读反编译结果。</p>
+<p>Ghidra（开源免费）的界面分成左侧程序列表、中间反汇编窗口、右侧反编译窗口。自动分析结束后，<code>Defined Functions</code> 窗口给出函数列表，双击函数名即可跳到对应视图。批量处理用无头模式：</p>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>analyzeHeadless<span class="w"> </span>/tmp/ghidra_proj<span class="w"> </span>myproj<span class="w"> </span>-import<span class="w"> </span>./vuln
+$<span class="w"> </span>analyzeHeadless<span class="w"> </span>/tmp/ghidra_proj<span class="w"> </span>myproj<span class="w"> </span>-import<span class="w"> </span>./vuln<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>-postScript<span class="w"> </span>/opt/ghidra/support/ExportFuncNames.java
+</code></pre></div>
+
+<p>IDA Pro（商业软件，另有功能受限的免费版）常用键位：</p>
+<table>
+<thead>
+<tr>
+<th>操作</th>
+<th>快捷键</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>反编译当前函数</td>
+<td>F5</td>
+</tr>
+<tr>
+<td>重命名变量或函数</td>
+<td>N</td>
+</tr>
+<tr>
+<td>查看交叉引用</td>
+<td>X</td>
+</tr>
+<tr>
+<td>打开字符串窗口</td>
+<td>F2</td>
+</tr>
+<tr>
+<td>跳回上一个位置</td>
+<td>Shift+F5</td>
+</tr>
+</tbody>
+</table>
+<p>用好这两个工具的关键不在快捷键，而在两件事：一是用好自动分析之后的交叉引用面板，从字符串常量出发反向找到使用它的函数，往往比从头读 <code>main</code> 快；二是把确认过的函数和变量重命名并加上注释，下一轮阅读时能省下大量时间。</p>
+<h2 id="268">26.8 静态分析的边界</h2>
+<p>静态分析回答「程序里写了什么」，回答不了「程序运行时发生了什么」。</p>
+<table>
+<thead>
+<tr>
+<th>信息</th>
+<th>静态可得</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>架构、位数、端序</td>
+<td>能</td>
+<td>直接写在 ELF 头里</td>
+</tr>
+<tr>
+<td>是否 PIE、是否 stripped</td>
+<td>能</td>
+<td>ELF 头与节表</td>
+</tr>
+<tr>
+<td>依赖哪些库、调用了哪些函数</td>
+<td>能</td>
+<td>动态段与符号表</td>
+</tr>
+<tr>
+<td>字符串常量、格式串</td>
+<td>能</td>
+<td>.rodata</td>
+</tr>
+<tr>
+<td>控制流与函数边界</td>
+<td>基本能</td>
+<td>需要反汇编，编译优化会改变形状</td>
+</tr>
+<tr>
+<td>运行时真实地址</td>
+<td>不能</td>
+<td>ASLR 每次都不同</td>
+</tr>
+<tr>
+<td>用户输入、环境变量、文件内容</td>
+<td>不能</td>
+<td>取决于运行时</td>
+</tr>
+<tr>
+<td>堆布局与释放顺序</td>
+<td>不能</td>
+<td>由分配器与执行历史决定</td>
+</tr>
+<tr>
+<td>多线程交错顺序</td>
+<td>不能</td>
+<td>由调度决定</td>
+</tr>
+</tbody>
+</table>
+<blockquote class="callout-tip">
+<p><strong>要点</strong>
+- 静态分析定位「哪里可能有漏洞」，动态分析确认「这条路径真的能被触发」。
+- 二进制被 strip 后，静态分析要靠字符串交叉引用重建函数边界，难度陡增；此时优先确认题目是否附带 libc 或调试符号。</p>
+</blockquote>
+<p>两类分析不是替代关系，而是互相校验。静态分析给出一个假设，比如「这里读的长度没有和缓冲区大小比较」；动态分析用一次真实运行来检验这个假设，比如让输入超长一点，看程序是否崩在同一个位置。假设成立才继续往下走，不成立就换一个方向。这种「静态提假设、动态做验证」的节奏，比只做其中一种要稳得多。</p>
+<h2 id="_1">本章小结</h2>
+<ul>
+<li><code>file</code> 一行看清类型、架构、链接方式与是否 stripped，是每次分析的第一步。</li>
+<li><code>readelf</code> 的 <code>-h</code>/<code>-S</code>/<code>-l</code>/<code>-s</code>/<code>-r</code>/<code>-d</code> 分别对应头、节、段、符号、重定位、动态段，段与节是两套不同的划分。</li>
+<li><code>objdump</code> 默认输出 AT&amp;T 语法，加 <code>-M intel</code> 切换；<code>-d</code> 只反汇编代码节，<code>-D</code> 连数据节一起反汇编。</li>
+<li><code>nm</code>、<code>strings</code>、<code>ldd</code> 分别回答「有什么符号」「有哪些字符串」「依赖哪些库」。</li>
+<li>radare2、Ghidra、IDA Pro 的价值在于把「读懂一个函数」从几小时压缩到几十分钟。</li>
+<li>静态分析拿不到运行时地址、输入内容和堆布局，这部分必须留给动态分析。</li>
+</ul>
+<h2 id="_2">动手实践</h2>
+<ol>
+<li>写一个带溢出的练习程序：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdio.h&gt;</span>
+
+<span class="kt">void</span><span class="w"> </span><span class="nf">vulnerable</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kt">char</span><span class="w"> </span><span class="n">buf</span><span class="p">[</span><span class="mi">16</span><span class="p">];</span>
+
+<span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"What is your name? "</span><span class="p">);</span>
+<span class="w">    </span><span class="n">scanf</span><span class="p">(</span><span class="s">"%s"</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="p">);</span><span class="w">      </span><span class="cm">/* 危险：%s 不限制长度，可写出 buf */</span>
+<span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"Hello, %s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="n">vulnerable</span><span class="p">();</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>修复版把 <code>scanf("%s", buf)</code> 换成 <code>scanf("%15s", buf)</code>，用格式串里的宽度限制输入长度，堵住这个溢出点。</p>
+<ol start="2">
+<li>编译并收集静态信息：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>gcc<span class="w"> </span>-Wall<span class="w"> </span>-o<span class="w"> </span>vuln<span class="w"> </span>vuln.c
+$<span class="w"> </span>file<span class="w"> </span>vuln
+$<span class="w"> </span>readelf<span class="w"> </span>-h<span class="w"> </span>vuln<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-E<span class="w"> </span><span class="s1">'Class|Type|Machine'</span>
+$<span class="w"> </span>readelf<span class="w"> </span>-S<span class="w"> </span>vuln<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-E<span class="w"> </span><span class="s1">'\.text|\.rodata|\.bss'</span>
+$<span class="w"> </span>readelf<span class="w"> </span>-l<span class="w"> </span>vuln<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-A2<span class="w"> </span>GNU_STACK
+$<span class="w"> </span>nm<span class="w"> </span>-D<span class="w"> </span>vuln<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>__stack_chk_fail
+$<span class="w"> </span>strings<span class="w"> </span>-t<span class="w"> </span>x<span class="w"> </span>vuln<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-i<span class="w"> </span>name
+$<span class="w"> </span>objdump<span class="w"> </span>-d<span class="w"> </span>-M<span class="w"> </span>intel<span class="w"> </span>vuln<span class="w"> </span><span class="p">|</span><span class="w"> </span>sed<span class="w"> </span>-n<span class="w"> </span><span class="s1">'/&lt;vulnerable&gt;:/,/ret/p'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>head<span class="w"> </span>-30
+</code></pre></div>
+
+<ol start="3">
+<li>逐条回答：目标有没有 canary（看是否引用 <code>__stack_chk_fail</code>）？栈上缓冲区多大（看 <code>sub rsp</code> 的立即数）？栈是否可执行（看 <code>GNU_STACK</code> 的权限）？</li>
+<li>用 radare2 打开同一个文件：<code>afl</code> 找到 <code>vulnerable</code>，<code>pdf @ vulnerable</code> 打印反汇编，与 <code>objdump</code> 的结果逐条对照，确认两者一致。</li>
+<li>制造一次崩溃并现场观察：<code>gdb ./vuln</code>，<code>b *main</code>，<code>run</code>，<code>x/16gx $rsp</code> 记录栈顶内容；然后输入一长串字符，看返回地址被覆盖到哪里。</li>
+</ol>
+<div class="pager"><a class="prev" href="../part3-exploit/ch25-one_gadget与实战.html"><small>上一章</small><b>第 25 章 one_gadget 与完整实战</b></a><a class="next" href="ch27-动态分析工具.html"><small>下一章</small><b>第 27 章 动态分析工具</b></a></div>
+</main>
+<nav class="toc-right">
+<div class="t-h">本页目录</div>
+<a class="lv2" href="#261">26.1 工具全景与最小起步组合</a>
+<a class="lv2" href="#262-file">26.2 file：第一眼看清目标</a>
+<a class="lv2" href="#263-readelfelf">26.3 readelf：ELF 的头、段、节与重定位</a>
+<a class="lv2" href="#264-objdump">26.4 objdump：反汇编与内嵌信息</a>
+<a class="lv2" href="#265-nmstrings-ldd">26.5 nm、strings 与 ldd</a>
+<a class="lv2" href="#266-radare2">26.6 radare2：命令行里的交互式反汇编器</a>
+<a class="lv2" href="#267-ghidra-ida-pro">26.7 Ghidra 与 IDA Pro</a>
+<a class="lv2" href="#268">26.8 静态分析的边界</a>
+<a class="lv2" href="#_1">本章小结</a>
+<a class="lv2" href="#_2">动手实践</a>
+</nav>
+</div>
+</div>
+
+<div id="searchPanel"></div>
+<script>window.__SEARCH_INDEX__ = "../search-index.json";</script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

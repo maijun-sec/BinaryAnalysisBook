@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 35 章 进阶方向与学习资源 | 二进制程序分析与 Pwn 入门</title>
+<meta name="description" content="第 35 章 进阶方向与学习资源 本章目标 ：知道入门之后还能往哪里走，以及去哪里找合适的资料，避免在教程堆里迷路。 35.1 进阶方向 用户态利用的纵深 入门阶段覆盖的栈溢出、格式化串、堆利用只是起点。继续往下可以走： 不同的释放原语 ：house of 系列（force、spirit、orange、einherja">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="btn menu-btn" id="menuBtn" title="目录">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">BP</span><span>二进制程序分析与 Pwn 入门</span></a>
+  <span class="spacer"></span>
+  <div class="searchbox">
+    <input id="searchInput" type="search" placeholder="搜索全书内容…" autocomplete="off">
+    <kbd>Ctrl K</kbd>
+  </div>
+  <a class="btn" href="../figures.html">图示</a>
+  <button class="btn" id="themeBtn" title="切换主题">☾</button>
+</header>
+
+<aside class="sidebar">
+<div class="side-part">开始之前</div>
+<a class="side-link" href="../part0-start/ch00-如何使用这本书.html"><span class="num">00</span>第 0 章 如何使用这本书</a>
+<div class="side-part">第一部分 二进制分析基础</div>
+<a class="side-link" href="../part1-basics/ch01-认识二进制程序.html"><span class="num">01</span>第 1 章 认识二进制程序</a>
+<a class="side-link" href="../part1-basics/ch02-ELF文件格式.html"><span class="num">02</span>第 2 章 ELF 文件格式</a>
+<a class="side-link" href="../part1-basics/ch03-二进制如何被加载.html"><span class="num">03</span>第 3 章 二进制是如何被加载的</a>
+<a class="side-link" href="../part1-basics/ch04-x86-64汇编入门.html"><span class="num">04</span>第 4 章 x86-64 汇编入门</a>
+<a class="side-link" href="../part1-basics/ch05-栈与栈帧.html"><span class="num">05</span>第 5 章 栈与栈帧</a>
+<a class="side-link" href="../part1-basics/ch06-安全编译选项.html"><span class="num">06</span>第 6 章 安全编译选项</a>
+<a class="side-link" href="../part1-basics/ch07-第一次动手分析.html"><span class="num">07</span>第 7 章 第一次动手分析</a>
+<div class="side-part">第二部分 二进制漏洞介绍</div>
+<a class="side-link" href="../part2-vulns/ch08-内存布局与内存安全.html"><span class="num">08</span>第 8 章 内存布局与内存安全</a>
+<a class="side-link" href="../part2-vulns/ch09-栈溢出.html"><span class="num">09</span>第 9 章 栈缓冲区溢出</a>
+<a class="side-link" href="../part2-vulns/ch10-堆漏洞.html"><span class="num">10</span>第 10 章 堆漏洞</a>
+<a class="side-link" href="../part2-vulns/ch11-整数溢出与回绕.html"><span class="num">11</span>第 11 章 整数溢出与回绕</a>
+<a class="side-link" href="../part2-vulns/ch12-指针与生命周期问题.html"><span class="num">12</span>第 12 章 指针与对象生命周期</a>
+<a class="side-link" href="../part2-vulns/ch13-越界访问与off-by-one.html"><span class="num">13</span>第 13 章 越界访问与 off-by-one</a>
+<a class="side-link" href="../part2-vulns/ch14-格式化字符串漏洞.html"><span class="num">14</span>第 14 章 格式化字符串漏洞</a>
+<a class="side-link" href="../part2-vulns/ch15-信息泄露.html"><span class="num">15</span>第 15 章 信息泄露</a>
+<a class="side-link" href="../part2-vulns/ch16-其他逻辑类漏洞.html"><span class="num">16</span>第 16 章 其他逻辑类漏洞</a>
+<div class="side-part">第三部分 漏洞利用</div>
+<a class="side-link" href="../part3-exploit/ch17-漏洞利用原理.html"><span class="num">17</span>第 17 章 漏洞利用的原理</a>
+<a class="side-link" href="../part3-exploit/ch18-ROP基础.html"><span class="num">18</span>第 18 章 ROP 基础</a>
+<a class="side-link" href="../part3-exploit/ch19-ret2libc与libc泄露.html"><span class="num">19</span>第 19 章 ret2libc 与 libc 泄露</a>
+<a class="side-link" href="../part3-exploit/ch20-GOT-PLT与ret2plt.html"><span class="num">20</span>第 20 章 GOT/PLT 与 ret2plt</a>
+<a class="side-link" href="../part3-exploit/ch21-格式化字符串漏洞利用.html"><span class="num">21</span>第 21 章 格式化字符串漏洞的利用</a>
+<a class="side-link" href="../part3-exploit/ch22-堆利用入门.html"><span class="num">22</span>第 22 章 堆利用入门</a>
+<a class="side-link" href="../part3-exploit/ch23-绕过保护.html"><span class="num">23</span>第 23 章 绕过保护机制</a>
+<a class="side-link" href="../part3-exploit/ch24-SROP与高级技巧.html"><span class="num">24</span>第 24 章 SROP 与进阶技巧</a>
+<a class="side-link" href="../part3-exploit/ch25-one_gadget与实战.html"><span class="num">25</span>第 25 章 one_gadget 与完整实战</a>
+<div class="side-part">第四部分 pwn 工具的使用</div>
+<a class="side-link" href="../part4-tools/ch26-静态分析工具.html"><span class="num">26</span>第 26 章 静态分析工具</a>
+<a class="side-link" href="../part4-tools/ch27-动态分析工具.html"><span class="num">27</span>第 27 章 动态分析工具</a>
+<a class="side-link" href="../part4-tools/ch28-Sanitizer与内存检测.html"><span class="num">28</span>第 28 章 Sanitizer 与内存检测</a>
+<a class="side-link" href="../part4-tools/ch29-模糊测试与自动发现.html"><span class="num">29</span>第 29 章 模糊测试与自动发现</a>
+<a class="side-link" href="../part4-tools/ch30-Pwntools使用.html"><span class="num">30</span>第 30 章 pwntools 使用</a>
+<a class="side-link" href="../part4-tools/ch31-环境搭建与工作流.html"><span class="num">31</span>第 31 章 环境搭建与工作流</a>
+<div class="side-part">第五部分 从入门到进阶</div>
+<a class="side-link" href="ch32-学习路线图.html"><span class="num">32</span>第 32 章 学习路线图</a>
+<a class="side-link" href="ch33-CTF解题工作流.html"><span class="num">33</span>第 33 章 CTF 解题工作流</a>
+<a class="side-link" href="ch34-常用速查表.html"><span class="num">34</span>第 34 章 常用速查表</a>
+<a class="side-link active" href="ch35-进阶方向与资源.html"><span class="num">35</span>第 35 章 进阶方向与学习资源</a>
+</aside>
+
+<div class="main">
+<div class="page">
+<main class="content">
+<h1 id="35">第 35 章 进阶方向与学习资源</h1>
+<blockquote>
+<p><strong>本章目标</strong>：知道入门之后还能往哪里走，以及去哪里找合适的资料，避免在教程堆里迷路。</p>
+</blockquote>
+<h2 id="351">35.1 进阶方向</h2>
+<h3 id="_1">用户态利用的纵深</h3>
+<p>入门阶段覆盖的栈溢出、格式化串、堆利用只是起点。继续往下可以走：</p>
+<ul>
+<li><strong>不同的释放原语</strong>：house of 系列（force、spirit、orange、einherjar、lore 等）背后的内存管理原理；</li>
+<li><strong>IO_FILE 与 vtable</strong>：理解 C 标准库的 FILE 结构如何成为提权与任意写的支点；</li>
+<li><strong>SROP 与 ret2dlresolve</strong>：用更少的 gadget 完成更复杂的调用；</li>
+<li><strong>多线程与信号处理</strong>：竞态条件与信号处理器的利用面。</li>
+</ul>
+<h3 id="pwn">内核 pwn</h3>
+<p>内核 pwn 的门槛明显更高，但它是 pwn 的重要方向：需要理解进程描述符、内存描述符、页表、copy_from_user 与 copy_to_user 这类危险的数据拷贝路径，以及 commit_creds 这类提权函数。入门顺序建议是：先做带符号的题目（题目给 vmlinux），再自己编译内核并加调试符号。</p>
+<h3 id="_2">漏洞挖掘</h3>
+<p><img alt="模糊测试循环" src="../images/33-fuzzing-loop.svg" /></p>
+<p><strong>图 35-1 覆盖率引导的模糊测试在漏洞发现中的位置</strong></p>
+<p>fuzzing 是把「读代码找 bug」变成「让机器帮你试」的工程实践。关键工作包括：选择合适的 harness（输入解析入口）、构造有效语料、配置覆盖率插桩、分析崩溃样本并去重、编写 crash 的 triage 脚本。对 pwn 的人来说，fuzzing 最有价值的场景往往不是找 0day，而是<strong>给自己的程序做差分测试</strong>。</p>
+<h3 id="_3">其他架构与平台</h3>
+<p>x86-64 之外还有大量值得了解的方向：</p>
+<table>
+<thead>
+<tr>
+<th>方向</th>
+<th>特点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>aarch64 / ARM</td>
+<td>手机与 IoT 主流，指令集与寄存器约定不同</td>
+</tr>
+<tr>
+<td>MIPS / PowerPC</td>
+<td>路由与嵌入式设备常见</td>
+</tr>
+<tr>
+<td>Windows</td>
+<td>PE 格式、SEH、CFG 等完全不同的体系</td>
+</tr>
+<tr>
+<td>固件 / IoT</td>
+<td>MIPS 汇编、固件提取、RTOS 与嵌入式系统</td>
+</tr>
+</tbody>
+</table>
+<h3 id="_4">真实的漏洞</h3>
+<p>公开的漏洞分析文章是最好的教材：它们展示了「从崩溃到定位根因」的完整推理链，而不只是最终的 payload。复现一个 CVE 比做题更能训练工程能力。</p>
+<h2 id="352">35.2 学习资源</h2>
+<h3 id="_5">书籍</h3>
+<table>
+<thead>
+<tr>
+<th>书名</th>
+<th>适合阶段</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Practical Binary Analysis（Dennis Andriesse）</td>
+<td>英文经典，静态分析与逆向方法论</td>
+</tr>
+<tr>
+<td>The Art of Software Security Assessment（Identifying Software Vulnerabilities）</td>
+<td>漏洞挖掘思路</td>
+</tr>
+<tr>
+<td>CTSC 竞赛权威指南（Root Me In The Shell）</td>
+<td>中文，覆盖二进制与 pwn 基础</td>
+</tr>
+<tr>
+<td>漏洞战争：漏洞挖掘技术与实战案例</td>
+<td>真实案例</td>
+</tr>
+<tr>
+<td>深入理解计算机系统（CSAPP）</td>
+<td>补齐体系结构与编译原理</td>
+</tr>
+</tbody>
+</table>
+<h3 id="wiki">在线教程与 Wiki</h3>
+<ul>
+<li><strong>CTF Wiki</strong>（ctf-wiki.org）：中文，覆盖 Pwn 各个方向，适合查知识点；</li>
+<li><strong>pwn from zero to zero</strong>（GitHub: shell-storm/linux_pwn）：中文，从零开始的体系化练习；</li>
+<li><strong>pwntools 官方文档</strong>：API 的权威说明，配合 Examples 阅读；</li>
+<li><strong>glibc 源码与 glibc Wiki</strong>：理解 malloc/free 实现的依据；</li>
+<li><strong>看雪论坛</strong>（pediy.com）：中文逆向与漏洞研究社区。</li>
+</ul>
+<h3 id="_6">工具</h3>
+<table>
+<thead>
+<tr>
+<th>工具</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>pwntools + pwndbg</td>
+<td>利用编写与调试的标配</td>
+</tr>
+<tr>
+<td>GDB / Ghidra / IDA / radare2</td>
+<td>动态调试与静态分析</td>
+</tr>
+<tr>
+<td>ROPgadget / one_gadget / libc-database</td>
+<td>gadget 检索与 libc 版本定位</td>
+</tr>
+<tr>
+<td>checksec / pwninit</td>
+<td>保护检测与一键初始化</td>
+</tr>
+<tr>
+<td>strace / ltrace / LD_PRELOAD</td>
+<td>行为观察</td>
+</tr>
+<tr>
+<td>AFL++ / libFuzzer</td>
+<td>自动化发现</td>
+</tr>
+</tbody>
+</table>
+<h3 id="_7">练习平台</h3>
+<ul>
+<li>CTFHub、攻防世界（XCTF）、BUUCTF：按分类刷题；</li>
+<li>CTFtime：查询各类比赛时间；</li>
+<li>自己写小工具并 fuzz 它：练手最快的漏洞来源。</li>
+</ul>
+<h2 id="353">35.3 把学习变成习惯</h2>
+<p>技术能力的提升几乎完全来自「输出」，而不是「输入」。三个具体做法：</p>
+<ol>
+<li><strong>每道题写题解</strong>：哪怕只有三行，记录「卡点 + 突破点」。三个月后回看，这是最值钱的笔记。</li>
+<li><strong>自己造轮子</strong>：写一个 ELF 解析器、一个简易的栈帧分析器、一个自动化的 payload 生成器。造轮子的过程会暴露你知识里的空洞。</li>
+<li><strong>做一次完整的漏洞复现</strong>：从 crash dump 到根因定位到补丁分析，走通一遍 CVE 流程。</li>
+</ol>
+<h2 id="354">35.4 结语</h2>
+<p>回到这本书开头的那个链条：</p>
+<div class="codehilite"><pre><span></span><code>源码 → 编译 → ELF → 进程 → 内存错误 → 控制流劫持 → 受控利用
+</code></pre></div>
+
+<p>现在你应该能对着任意一个环节说出「它长什么样、怎么观察、出问题会怎样」。如果还有环节说不清，就回到对应章节，再敲一遍实验。</p>
+<p>pwn 的进阶方向可以无限延伸，但最初的三个能力——<strong>看得见内存、算得出地址、拼得起链条</strong>——一旦建立，剩下的都是重复练习。祝你在这条路上走得更远。</p>
+<h2 id="_8">本章小结</h2>
+<ul>
+<li>进阶方向包括用户态深层利用、内核 pwn、漏洞挖掘与 fuzzing、其他架构与真实漏洞复现。</li>
+<li>fuzzing 的价值不仅是找 0day，更是给自己的程序做自动化差分测试。</li>
+<li>资源分四类：书籍负责方法论，在线 Wiki 负责查知识点，工具负责提效，练习平台负责积累手感。</li>
+<li>学习习惯上，题解归档、自己造轮子、完整复现一次 CVE 三件事的收益远高于继续看教程。</li>
+<li>全书的核心链条只有一个：看得见内存、算得出地址、拼得起链条。</li>
+</ul>
+<h2 id="_9">动手实践</h2>
+<ol>
+<li>在 CTFHub 或攻防世界里挑 5 道 pwn 题，按第 33 章流程做完并归档题解。</li>
+<li>写一个 20 行的 Python 小工具：读取一个 ELF 文件，输出它的节表与入口地址（可以用 struct 手动解析，也可以用 pwntools）。</li>
+<li>挑一个你用过的开源项目，用 AFL++ 或 libFuzzer 给它的某个解析函数写个 harness，跑一次覆盖率报告。</li>
+<li>回到第 32 章的阶段表，确认你现在处在哪个阶段、离下一个验收产出物还差什么，并把它写进本周计划。</li>
+</ol>
+<div class="pager"><a class="prev" href="ch34-常用速查表.html"><small>上一章</small><b>第 34 章 常用速查表</b></a></div>
+</main>
+<nav class="toc-right">
+<div class="t-h">本页目录</div>
+<a class="lv2" href="#351">35.1 进阶方向</a>
+<a class="lv3" href="#_1">用户态利用的纵深</a>
+<a class="lv3" href="#pwn">内核 pwn</a>
+<a class="lv3" href="#_2">漏洞挖掘</a>
+<a class="lv3" href="#_3">其他架构与平台</a>
+<a class="lv3" href="#_4">真实的漏洞</a>
+<a class="lv2" href="#352">35.2 学习资源</a>
+<a class="lv3" href="#_5">书籍</a>
+<a class="lv3" href="#wiki">在线教程与 Wiki</a>
+<a class="lv3" href="#_6">工具</a>
+<a class="lv3" href="#_7">练习平台</a>
+<a class="lv2" href="#353">35.3 把学习变成习惯</a>
+<a class="lv2" href="#354">35.4 结语</a>
+<a class="lv2" href="#_8">本章小结</a>
+<a class="lv2" href="#_9">动手实践</a>
+</nav>
+</div>
+</div>
+
+<div id="searchPanel"></div>
+<script>window.__SEARCH_INDEX__ = "../search-index.json";</script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

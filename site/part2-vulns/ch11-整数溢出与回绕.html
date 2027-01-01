@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 11 章 整数溢出与回绕 | 二进制程序分析与 Pwn 入门</title>
+<meta name="description" content="第 11 章 整数溢出与回绕 本章目标 ：分清「未定义行为」与「定义良好的模运算」两种整数问题，并用可检查的写法替换掉会被编译器优化掉的溢出校验。 - 说清有符号溢出与无符号回绕在语义上的本质差异。 - 识别截断、符号混淆、乘法溢出三类常见形态。 - 用 __builtin_add_overflow 一类内建函数与 _">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="btn menu-btn" id="menuBtn" title="目录">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">BP</span><span>二进制程序分析与 Pwn 入门</span></a>
+  <span class="spacer"></span>
+  <div class="searchbox">
+    <input id="searchInput" type="search" placeholder="搜索全书内容…" autocomplete="off">
+    <kbd>Ctrl K</kbd>
+  </div>
+  <a class="btn" href="../figures.html">图示</a>
+  <button class="btn" id="themeBtn" title="切换主题">☾</button>
+</header>
+
+<aside class="sidebar">
+<div class="side-part">开始之前</div>
+<a class="side-link" href="../part0-start/ch00-如何使用这本书.html"><span class="num">00</span>第 0 章 如何使用这本书</a>
+<div class="side-part">第一部分 二进制分析基础</div>
+<a class="side-link" href="../part1-basics/ch01-认识二进制程序.html"><span class="num">01</span>第 1 章 认识二进制程序</a>
+<a class="side-link" href="../part1-basics/ch02-ELF文件格式.html"><span class="num">02</span>第 2 章 ELF 文件格式</a>
+<a class="side-link" href="../part1-basics/ch03-二进制如何被加载.html"><span class="num">03</span>第 3 章 二进制是如何被加载的</a>
+<a class="side-link" href="../part1-basics/ch04-x86-64汇编入门.html"><span class="num">04</span>第 4 章 x86-64 汇编入门</a>
+<a class="side-link" href="../part1-basics/ch05-栈与栈帧.html"><span class="num">05</span>第 5 章 栈与栈帧</a>
+<a class="side-link" href="../part1-basics/ch06-安全编译选项.html"><span class="num">06</span>第 6 章 安全编译选项</a>
+<a class="side-link" href="../part1-basics/ch07-第一次动手分析.html"><span class="num">07</span>第 7 章 第一次动手分析</a>
+<div class="side-part">第二部分 二进制漏洞介绍</div>
+<a class="side-link" href="ch08-内存布局与内存安全.html"><span class="num">08</span>第 8 章 内存布局与内存安全</a>
+<a class="side-link" href="ch09-栈溢出.html"><span class="num">09</span>第 9 章 栈缓冲区溢出</a>
+<a class="side-link" href="ch10-堆漏洞.html"><span class="num">10</span>第 10 章 堆漏洞</a>
+<a class="side-link active" href="ch11-整数溢出与回绕.html"><span class="num">11</span>第 11 章 整数溢出与回绕</a>
+<a class="side-link" href="ch12-指针与生命周期问题.html"><span class="num">12</span>第 12 章 指针与对象生命周期</a>
+<a class="side-link" href="ch13-越界访问与off-by-one.html"><span class="num">13</span>第 13 章 越界访问与 off-by-one</a>
+<a class="side-link" href="ch14-格式化字符串漏洞.html"><span class="num">14</span>第 14 章 格式化字符串漏洞</a>
+<a class="side-link" href="ch15-信息泄露.html"><span class="num">15</span>第 15 章 信息泄露</a>
+<a class="side-link" href="ch16-其他逻辑类漏洞.html"><span class="num">16</span>第 16 章 其他逻辑类漏洞</a>
+<div class="side-part">第三部分 漏洞利用</div>
+<a class="side-link" href="../part3-exploit/ch17-漏洞利用原理.html"><span class="num">17</span>第 17 章 漏洞利用的原理</a>
+<a class="side-link" href="../part3-exploit/ch18-ROP基础.html"><span class="num">18</span>第 18 章 ROP 基础</a>
+<a class="side-link" href="../part3-exploit/ch19-ret2libc与libc泄露.html"><span class="num">19</span>第 19 章 ret2libc 与 libc 泄露</a>
+<a class="side-link" href="../part3-exploit/ch20-GOT-PLT与ret2plt.html"><span class="num">20</span>第 20 章 GOT/PLT 与 ret2plt</a>
+<a class="side-link" href="../part3-exploit/ch21-格式化字符串漏洞利用.html"><span class="num">21</span>第 21 章 格式化字符串漏洞的利用</a>
+<a class="side-link" href="../part3-exploit/ch22-堆利用入门.html"><span class="num">22</span>第 22 章 堆利用入门</a>
+<a class="side-link" href="../part3-exploit/ch23-绕过保护.html"><span class="num">23</span>第 23 章 绕过保护机制</a>
+<a class="side-link" href="../part3-exploit/ch24-SROP与高级技巧.html"><span class="num">24</span>第 24 章 SROP 与进阶技巧</a>
+<a class="side-link" href="../part3-exploit/ch25-one_gadget与实战.html"><span class="num">25</span>第 25 章 one_gadget 与完整实战</a>
+<div class="side-part">第四部分 pwn 工具的使用</div>
+<a class="side-link" href="../part4-tools/ch26-静态分析工具.html"><span class="num">26</span>第 26 章 静态分析工具</a>
+<a class="side-link" href="../part4-tools/ch27-动态分析工具.html"><span class="num">27</span>第 27 章 动态分析工具</a>
+<a class="side-link" href="../part4-tools/ch28-Sanitizer与内存检测.html"><span class="num">28</span>第 28 章 Sanitizer 与内存检测</a>
+<a class="side-link" href="../part4-tools/ch29-模糊测试与自动发现.html"><span class="num">29</span>第 29 章 模糊测试与自动发现</a>
+<a class="side-link" href="../part4-tools/ch30-Pwntools使用.html"><span class="num">30</span>第 30 章 pwntools 使用</a>
+<a class="side-link" href="../part4-tools/ch31-环境搭建与工作流.html"><span class="num">31</span>第 31 章 环境搭建与工作流</a>
+<div class="side-part">第五部分 从入门到进阶</div>
+<a class="side-link" href="../part5-roadmap/ch32-学习路线图.html"><span class="num">32</span>第 32 章 学习路线图</a>
+<a class="side-link" href="../part5-roadmap/ch33-CTF解题工作流.html"><span class="num">33</span>第 33 章 CTF 解题工作流</a>
+<a class="side-link" href="../part5-roadmap/ch34-常用速查表.html"><span class="num">34</span>第 34 章 常用速查表</a>
+<a class="side-link" href="../part5-roadmap/ch35-进阶方向与资源.html"><span class="num">35</span>第 35 章 进阶方向与学习资源</a>
+</aside>
+
+<div class="main">
+<div class="page">
+<main class="content">
+<h1 id="11">第 11 章 整数溢出与回绕</h1>
+<blockquote>
+<p><strong>本章目标</strong>：分清「未定义行为」与「定义良好的模运算」两种整数问题，并用可检查的写法替换掉会被编译器优化掉的溢出校验。
+- 说清有符号溢出与无符号回绕在语义上的本质差异。
+- 识别截断、符号混淆、乘法溢出三类常见形态。
+- 用 __builtin_add_overflow 一类内建函数与 __int128 写出不会失效的校验。</p>
+</blockquote>
+<h2 id="111">11.1 两种整数问题，语义完全不同</h2>
+<table>
+<thead>
+<tr>
+<th>现象</th>
+<th>C 标准定义</th>
+<th>后果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>有符号整数溢出</td>
+<td>未定义行为（UB）</td>
+<td>编译器可以假定它不发生，校验代码会被优化掉</td>
+</tr>
+<tr>
+<td>无符号整数回绕</td>
+<td>定义良好的模 2^N 运算</td>
+<td>结果可预测，错的是程序员对结果的假设</td>
+</tr>
+<tr>
+<td>截断</td>
+<td>高位被丢弃</td>
+<td>值变小，校验通过但实际数据变短</td>
+</tr>
+</tbody>
+</table>
+<p>有符号溢出的危险之处在于<strong>它是编译器的优化许可证</strong>。C 标准允许编译器假定有符号运算不溢出，于是下面这种看起来很严谨的检查在优化后会被直接消除：</p>
+<div class="codehilite"><pre><span></span><code><span class="cm">/* 漏洞版：有符号溢出是未定义行为，校验可能被优化掉 */</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdio.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;limits.h&gt;</span>
+
+<span class="k">static</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">add_len</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">base</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">extra</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">total</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">base</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">extra</span><span class="p">;</span><span class="w">      </span><span class="cm">/* base + extra 溢出时是 UB */</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">total</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">base</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">-1</span><span class="p">;</span><span class="w">   </span><span class="cm">/* 溢出检测：优化后可能整段消失 */</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">total</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"%d</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">add_len</span><span class="p">(</span><span class="n">INT_MAX</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">));</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>用 <code>gcc -O2</code> 编译后检查汇编，<code>total &lt; base</code> 的分支往往已经不存在了：编译器认为它恒为假。</p>
+<p>无符号回绕则温和得多：结果就是模运算的结果，行为完全确定。于是典型的漏洞形态是——<strong>用回绕后的长度去分配内存，再用真实长度去写入</strong>：</p>
+<div class="codehilite"><pre><span></span><code><span class="cm">/* 漏洞版：无符号回绕导致申请了过小的缓冲区 */</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdio.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdlib.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string.h&gt;</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">argc</span><span class="p">,</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">**</span><span class="n">argv</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kt">size_t</span><span class="w"> </span><span class="n">count</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0x4000000000000000ULL</span><span class="p">;</span><span class="w">  </span><span class="cm">/* 约 4E 个元素，64 位下要足够大才会回绕 */</span>
+<span class="w">    </span><span class="kt">size_t</span><span class="w"> </span><span class="n">elem</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="mi">4</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">size_t</span><span class="w"> </span><span class="n">total</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">count</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">elem</span><span class="p">;</span><span class="w">    </span><span class="cm">/* 回绕成 0 */</span>
+<span class="w">    </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">buf</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">malloc</span><span class="p">(</span><span class="n">total</span><span class="p">);</span><span class="w">      </span><span class="cm">/* 只申请 0 字节 */</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">buf</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">    </span><span class="n">memcpy</span><span class="p">(</span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="s">"x"</span><span class="p">,</span><span class="w"> </span><span class="n">count</span><span class="p">);</span><span class="w">        </span><span class="cm">/* 写入远超容量的数据 */</span>
+<span class="w">    </span><span class="n">free</span><span class="p">(</span><span class="n">buf</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p><img alt="整数溢出、回绕与截断的五种形态" src="../images/14-integer-overflow.svg" /></p>
+<p><strong>图 11-1 这张图把整数问题拆成五格：无符号回绕、有符号溢出、截断、符号混淆、校验与使用不一致。前两格是算术层面的错误，后三格属于类型层面的错误，第五格最难查——因为每一处单独看都是合法的 C 代码。</strong></p>
+<h2 id="112-64-32">11.2 截断：64 位到 32 位</h2>
+<p>截断（truncation）指的是数值被存入更窄的类型时高位被丢弃。它特别隐蔽，因为<strong>校验和实际使用往往在不同层</strong>：上层用 64 位长度做校验，下层接口却是 32 位字段。</p>
+<div class="codehilite"><pre><span></span><code><span class="cm">/* 漏洞版：校验用截断后的 32 位长度，实际拷贝用原始的 64 位长度 */</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdio.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdint.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string.h&gt;</span>
+
+<span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">handle</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="o">*</span><span class="n">data</span><span class="p">,</span><span class="w"> </span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">len</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">small</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="kt">uint32_t</span><span class="p">)</span><span class="n">len</span><span class="p">;</span><span class="w">   </span><span class="cm">/* 0x100000010 被截成 0x10 */</span>
+<span class="w">    </span><span class="kt">char</span><span class="w"> </span><span class="n">buf</span><span class="p">[</span><span class="mi">16</span><span class="p">];</span>
+
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">small</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">buf</span><span class="p">))</span><span class="w"> </span><span class="k">return</span><span class="p">;</span><span class="w">   </span><span class="cm">/* 校验用截断后的值，0x10 通过检查 */</span>
+<span class="w">    </span><span class="n">memcpy</span><span class="p">(</span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="n">data</span><span class="p">,</span><span class="w"> </span><span class="n">len</span><span class="p">);</span><span class="w">            </span><span class="cm">/* 实际拷贝用原始长度 → 巨额越界 */</span>
+<span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"%s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">data</span><span class="p">[</span><span class="mi">32</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="mi">0</span><span class="p">};</span>
+<span class="w">    </span><span class="n">handle</span><span class="p">(</span><span class="n">data</span><span class="p">,</span><span class="w"> </span><span class="mh">0x100000010ULL</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>上面的例子里校验用的是截断后的 <code>small</code>，实际拷贝用的却是原始的 <code>len</code>，问题出在两者宽度不一致；更常见的变体是校验用 int、使用用 size_t，见 11.7。</p>
+<h2 id="113">11.3 符号与无符号的比较陷阱</h2>
+<p>C 规定 signed 与 unsigned 参与比较时，signed 会被转换成 unsigned。于是负数会变成一个巨大的正数：</p>
+<div class="codehilite"><pre><span></span><code><span class="cm">/* 漏洞版：校验只检查上界，使用时按无符号解释 */</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdio.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string.h&gt;</span>
+
+<span class="k">static</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">check</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">len</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">len</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="mi">16</span><span class="p">;</span><span class="w">          </span><span class="cm">/* 漏洞点：没有检查负数 */</span>
+<span class="p">}</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kt">char</span><span class="w"> </span><span class="n">buf</span><span class="p">[</span><span class="mi">16</span><span class="p">];</span>
+<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">len</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">-1</span><span class="p">;</span><span class="w">              </span><span class="cm">/* 上游解析失败时返回 -1 */</span>
+
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">check</span><span class="p">(</span><span class="n">len</span><span class="p">))</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w">  </span><span class="cm">/* -1 &lt;= 16，检查通过 */</span>
+
+<span class="w">    </span><span class="cm">/* 关键：这里 len 被转换成 size_t，-1 变成最大值 */</span>
+<span class="w">    </span><span class="n">memset</span><span class="p">(</span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="sc">'A'</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="kt">size_t</span><span class="p">)</span><span class="n">len</span><span class="p">);</span>
+<span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"%s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>修复原则很简单：<strong>校验用的是什么类型，使用时就用什么类型</strong>。如果长度本来就可能为负，用带符号类型一路走到底；如果长度不应为负，在入口处就把负数挡掉。</p>
+<div class="codehilite"><pre><span></span><code><span class="cm">/* 修复版：长度全程用无符号类型，上下界用同一个类型判断 */</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdio.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string.h&gt;</span>
+
+<span class="k">static</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">check</span><span class="p">(</span><span class="kt">size_t</span><span class="w"> </span><span class="n">len</span><span class="p">,</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">cap</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">len</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">len</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="n">cap</span><span class="p">;</span><span class="w">   </span><span class="cm">/* 关键：下界与上界都用同一个类型 */</span>
+<span class="p">}</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kt">char</span><span class="w"> </span><span class="n">buf</span><span class="p">[</span><span class="mi">16</span><span class="p">];</span>
+<span class="w">    </span><span class="kt">size_t</span><span class="w"> </span><span class="n">len</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w">                 </span><span class="cm">/* 解析失败时保持 0，而不是 -1 */</span>
+
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">check</span><span class="p">(</span><span class="n">len</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">buf</span><span class="p">)))</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">    </span><span class="n">memset</span><span class="p">(</span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="sc">'A'</span><span class="p">,</span><span class="w"> </span><span class="n">len</span><span class="p">);</span><span class="w">              </span><span class="cm">/* 关键：校验与使用是同一个变量 */</span>
+<span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"%s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<h2 id="114">11.4 乘法与加法溢出</h2>
+<p>长度计算是溢出重灾区，因为长度往往由两个外部可控的量相乘得到：</p>
+<div class="codehilite"><pre><span></span><code><span class="cm">/* 片段：三种典型形态 */</span>
+<span class="kt">size_t</span><span class="w"> </span><span class="n">total</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">count</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">elem_size</span><span class="p">;</span><span class="w">              </span><span class="cm">/* 乘法溢出 */</span>
+<span class="kt">size_t</span><span class="w"> </span><span class="n">total2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">count</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">header</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">align</span><span class="p">;</span><span class="w">        </span><span class="cm">/* 加法溢出 */</span>
+<span class="kt">size_t</span><span class="w"> </span><span class="n">total3</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="kt">size_t</span><span class="p">)</span><span class="n">count32</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">elem_size</span><span class="p">;</span><span class="w">   </span><span class="cm">/* 先截断再相乘 */</span>
+</code></pre></div>
+
+<p>对应的判断方法：凡是「长度 = 个数 × 单位大小」的形式，都要问一句乘积是否超过 SIZE_MAX。</p>
+<h2 id="115-cwe-190-cwe-191">11.5 CWE-190 与 CWE-191</h2>
+<table>
+<thead>
+<tr>
+<th>编号</th>
+<th>名称</th>
+<th>对应现象</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CWE-190</td>
+<td>Integer Overflow or Wraparound</td>
+<td>溢出与回绕，包括乘法溢出、符号溢出</td>
+</tr>
+<tr>
+<td>CWE-191</td>
+<td>Integer Underflow</td>
+<td>下溢，例如 n - 1 在 n 为 0 时变成巨大无符号值</td>
+</tr>
+<tr>
+<td>CWE-681</td>
+<td>Incorrect Conversion between Numeric Types</td>
+<td>窄化转换导致校验失效</td>
+</tr>
+</tbody>
+</table>
+<p>下溢经常被误认为普通错误：<code>len - 1</code> 在 len 为 0 时得到 SIZE_MAX，接着作为拷贝长度使用就变成一次巨额越界写。</p>
+<h2 id="116">11.6 安全的计算手段</h2>
+<p>编译器提供了可检查的溢出检测内建函数，返回值表示是否溢出：</p>
+<div class="codehilite"><pre><span></span><code><span class="cm">/* 修复版：用 __builtin_mul_overflow 显式检查乘法溢出 */</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdio.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdlib.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdint.h&gt;</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">argc</span><span class="p">,</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">**</span><span class="n">argv</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kt">size_t</span><span class="w"> </span><span class="n">count</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0x100000000ULL</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">size_t</span><span class="w"> </span><span class="n">elem</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="mi">4</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">size_t</span><span class="w"> </span><span class="n">total</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+
+<span class="w">    </span><span class="cm">/* 关键：溢出时返回 true，total 保持不变 */</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">__builtin_mul_overflow</span><span class="p">(</span><span class="n">count</span><span class="p">,</span><span class="w"> </span><span class="n">elem</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">total</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">fprintf</span><span class="p">(</span><span class="n">stderr</span><span class="p">,</span><span class="w"> </span><span class="s">"size overflow</span><span class="se">\n</span><span class="s">"</span><span class="p">);</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">total</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">fprintf</span><span class="p">(</span><span class="n">stderr</span><span class="p">,</span><span class="w"> </span><span class="s">"empty request</span><span class="se">\n</span><span class="s">"</span><span class="p">);</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">buf</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">malloc</span><span class="p">(</span><span class="n">total</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">buf</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">    </span><span class="cm">/* 此处再按 total 长度使用 buf */</span>
+<span class="w">    </span><span class="n">free</span><span class="p">(</span><span class="n">buf</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>GCC 与 Clang 都提供 <code>__builtin_add_overflow</code>、<code>__builtin_sub_overflow</code>、<code>__builtin_mul_overflow</code>。它们的好处是：溢出被定义为可观测的返回值，编译器不会把检测优化掉。</p>
+<p>另一个手段是 <code>__int128</code>（GCC 扩展）做中间结果：</p>
+<div class="codehilite"><pre><span></span><code><span class="cm">/* 片段：用 128 位中间结果避免 64 位乘法溢出 */</span>
+<span class="kt">__int128</span><span class="w"> </span><span class="n">prod</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="kt">__int128</span><span class="p">)</span><span class="n">count</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="p">(</span><span class="kt">__int128</span><span class="p">)</span><span class="n">elem</span><span class="p">;</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">prod</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="p">(</span><span class="kt">__int128</span><span class="p">)</span><span class="n">SIZE_MAX</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="cm">/* 超出可分配范围 */</span>
+<span class="p">}</span>
+<span class="kt">size_t</span><span class="w"> </span><span class="n">total</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="kt">size_t</span><span class="p">)</span><span class="n">prod</span><span class="p">;</span>
+</code></pre></div>
+
+<h2 id="117">11.7 长度校验与实际使用类型不一致</h2>
+<p>这是本章最值得反复记住的一条规则。把校验和使用的类型写在一起对照：</p>
+<table>
+<thead>
+<tr>
+<th>校验处</th>
+<th>使用处</th>
+<th>隐患</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>int len</td>
+<td>size_t</td>
+<td>负数变成巨大正数</td>
+</tr>
+<tr>
+<td>uint32_t len</td>
+<td>uint64_t / size_t</td>
+<td>高位被丢弃，长度变小</td>
+</tr>
+<tr>
+<td>size_t len</td>
+<td>uint32_t 字段</td>
+<td>截断后写入，长度变小</td>
+</tr>
+<tr>
+<td>int len</td>
+<td>int len（一致）</td>
+<td>只要不发生有符号溢出就没有长度问题</td>
+</tr>
+</tbody>
+</table>
+<p>排查这类问题的实操方法：在代码里搜索所有长度变量的声明与使用点，确认它们全程是同一个类型；如果中途经过结构体字段或函数参数被收窄，那基本可以判定存在绕过。</p>
+<h2 id="118">11.8 漏洞版与修复版</h2>
+<div class="codehilite"><pre><span></span><code><span class="cm">/* 漏洞版：乘法溢出 + 校验与使用类型不一致 */</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdio.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdlib.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string.h&gt;</span>
+
+<span class="k">static</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">read_all</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">fd</span><span class="p">,</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">cap</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">cap</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kt">int</span><span class="w"> </span><span class="n">chunk</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">read</span><span class="p">(</span><span class="n">fd</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="n">cap</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">n</span><span class="p">);</span><span class="w">   </span><span class="cm">/* 片段：逻辑本身正确 */</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">chunk</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">break</span><span class="p">;</span>
+<span class="w">        </span><span class="n">n</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">chunk</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">n</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">count</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0x40000000</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">elem</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="mi">4</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">buf</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">malloc</span><span class="p">(</span><span class="n">count</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">elem</span><span class="p">);</span><span class="w">            </span><span class="cm">/* 漏洞点：乘法回绕 */</span>
+
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">buf</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">    </span><span class="n">memset</span><span class="p">(</span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">count</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">elem</span><span class="p">);</span><span class="w">                </span><span class="cm">/* 同样的回绕再次出现 */</span>
+<span class="w">    </span><span class="n">read_all</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="mi">64</span><span class="p">);</span>
+<span class="w">    </span><span class="n">free</span><span class="p">(</span><span class="n">buf</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code><span class="cm">/* 修复版：全程 size_t，并用内建函数检查乘法 */</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdio.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdlib.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;unistd.h&gt;</span>
+
+<span class="k">static</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">read_all</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">fd</span><span class="p">,</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">cap</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kt">size_t</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">cap</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kt">ssize_t</span><span class="w"> </span><span class="n">chunk</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">read</span><span class="p">(</span><span class="n">fd</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="n">cap</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">n</span><span class="p">);</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">chunk</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">break</span><span class="p">;</span>
+<span class="w">        </span><span class="n">n</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="p">(</span><span class="kt">size_t</span><span class="p">)</span><span class="n">chunk</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="p">)</span><span class="n">n</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kt">size_t</span><span class="w"> </span><span class="n">count</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0x40000000ULL</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">size_t</span><span class="w"> </span><span class="n">elem</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="mi">4</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">size_t</span><span class="w"> </span><span class="n">total</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">buf</span><span class="p">;</span>
+
+<span class="w">    </span><span class="cm">/* 关键：用无符号类型计算，并检查乘法是否溢出 */</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">__builtin_mul_overflow</span><span class="p">(</span><span class="n">count</span><span class="p">,</span><span class="w"> </span><span class="n">elem</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">total</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">fprintf</span><span class="p">(</span><span class="n">stderr</span><span class="p">,</span><span class="w"> </span><span class="s">"size overflow</span><span class="se">\n</span><span class="s">"</span><span class="p">);</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="n">buf</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">malloc</span><span class="p">(</span><span class="n">total</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">buf</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">    </span><span class="n">memset</span><span class="p">(</span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">total</span><span class="p">);</span>
+<span class="w">    </span><span class="n">read_all</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="mi">64</span><span class="p">);</span>
+<span class="w">    </span><span class="n">free</span><span class="p">(</span><span class="n">buf</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>修复版改了三处：长度一律用 size_t 表达、用 __builtin_mul_overflow 显式检查乘法、分配与使用都使用同一个 total 变量。</p>
+<p>编译器自带的未定义行为检测工具可以帮你快速定位问题：</p>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>gcc<span class="w"> </span>-fsanitize<span class="o">=</span>undefined<span class="w"> </span>-g<span class="w"> </span>-o<span class="w"> </span>prog<span class="w"> </span>prog.c
+$<span class="w"> </span>./prog
+prog.c:12:9:<span class="w"> </span>runtime<span class="w"> </span>error:<span class="w"> </span>signed<span class="w"> </span>integer<span class="w"> </span>overflow:<span class="w"> </span><span class="m">2147483647</span><span class="w"> </span>+<span class="w"> </span><span class="m">1</span><span class="w"> </span>cannot<span class="w"> </span>be<span class="w"> </span>represented<span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="nb">type</span><span class="w"> </span><span class="s1">'int'</span>
+（示意）
+</code></pre></div>
+
+<p>注意 <code>undefined</code> 这一组默认<strong>不报告无符号溢出</strong>：无符号回绕在 C 标准里是定义行为而不是未定义行为，所以第 11.1 节那个 <code>size_t</code> 乘法例子不会触发报告；要抓它需要额外加 <code>-fsanitize=unsigned-integer-overflow</code>。</p>
+<h2 id="119">11.9 类型提升与隐式转换规则</h2>
+<p>C 表达式里的整数类型不是按声明照搬，而是按一套固定规则提升：</p>
+<ol>
+<li><strong>整型提升</strong>：char、short 一律先提升为 int。</li>
+<li><strong>通常算术转换</strong>：两个整数参与运算时统一到能容纳两者全部取值的类型；若 int 能表示 unsigned int 的全部取值就转成 int，否则两者都转成 unsigned int。</li>
+<li><strong>赋值转换</strong>：把结果存进更窄的变量时高位被直接丢弃，也就是截断。</li>
+</ol>
+<p>这条规则解释了一个常见困惑：</p>
+<div class="codehilite"><pre><span></span><code><span class="cm">/* 片段：同样的两个数，换个写法结论相反 */</span>
+<span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">-1</span><span class="p">;</span>
+<span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">u</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">u</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">}</span><span class="w">        </span><span class="cm">/* i 被转成 unsigned，变成巨大值，条件不成立 */</span>
+</code></pre></div>
+
+<p>它也解释了乘法为什么会悄悄换类型：count 是 int、elem 是 size_t 时，乘法先把两者转成 size_t 再算，于是负数在乘法之前就已经变成了巨大的无符号值。</p>
+<h2 id="1110">11.10 下溢与负长度</h2>
+<p>下溢（underflow）常被当成普通错误，实际上它和溢出一样危险：</p>
+<div class="codehilite"><pre><span></span><code><span class="cm">/* 片段：下溢的三种形态 */</span>
+<span class="kt">size_t</span><span class="w"> </span><span class="n">len</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="kt">size_t</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">len</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w">              </span><span class="cm">/* 无符号回绕，得到最大值 */</span>
+<span class="kt">int</span><span class="w"> </span><span class="n">m</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="p">)(</span><span class="n">len</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span><span class="w">           </span><span class="cm">/* 先按无符号回绕，转成 int 是实现定义行为（常见结果是 -1） */</span>
+<span class="kt">ssize_t</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">-1</span><span class="p">;</span>
+<span class="kt">size_t</span><span class="w"> </span><span class="n">t</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="kt">size_t</span><span class="p">)</span><span class="n">s</span><span class="p">;</span><span class="w">             </span><span class="cm">/* 负的有符号转成无符号，得到最大值 */</span>
+</code></pre></div>
+
+<p>前两种写法会得到一个巨大的无符号长度值（第三种里的 <code>int m</code> 在常见实现上是 -1），它随后会被当作拷贝长度或分配大小使用，直接造成巨额越界。防御要点是：<strong>在减法之前先判断被减数是否足够大</strong>，并且所有长度一律用无符号类型表达。</p>
+<h2 id="1111">11.11 审计整数问题的清单</h2>
+<p>按下面几条逐项过一遍，通常能找到大部分整数缺陷：</p>
+<ol>
+<li>所有长度、偏移、计数字段的声明类型，是否与比较方式一致。</li>
+<li>所有乘法：个数乘以单位大小，结果是否可能超过 SIZE_MAX。</li>
+<li>所有减法：被减数是否可能等于或小于减数。</li>
+<li>所有来自外部的整数：解析后是否被截断或被当成有符号处理。</li>
+<li>所有 memcpy、memset、read、write 的长度参数：来源是什么，是否已经校验过。</li>
+<li>所有隐式转换：整数与浮点、整数与指针宽度之间的转换。</li>
+</ol>
+<p>工具方面，-Wconversion 能报出大部分窄化转换，噪音较多但值得跑一次；-fsanitize=undefined 会在运行时抓住有符号溢出与空指针解引用；-ftrapv 把有符号溢出变成运行时陷阱，适合做测试。</p>
+<h2 id="1112-size_t">11.12 一个常见误区：改成 size_t 就安全了吗</h2>
+<p>把长度变量从 int 改成 size_t，确实消除了负数问题，但并没有消除全部风险：</p>
+<table>
+<thead>
+<tr>
+<th>改完 size_t 之后</th>
+<th>仍然存在的问题</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>负数被挡在入口</td>
+<td>乘法回绕仍在：count * elem 依然可能溢出</td>
+</tr>
+<tr>
+<td>比较不再有符号混淆</td>
+<td>截断仍在：字段类型窄于变量时照样丢高位</td>
+</tr>
+<tr>
+<td>读入的巨额值被拒绝</td>
+<td>校验与使用不一致仍在：两处用不同类型仍能绕过</td>
+</tr>
+</tbody>
+</table>
+<p>所以正确做法是三件事一起做：<strong>长度全程用无符号类型表达、校验与使用共用同一个变量、乘法用内建函数检查溢出</strong>。只做其中一件，通常只是把问题挪了个位置。</p>
+<h2 id="_1">本章小结</h2>
+<ul>
+<li>有符号溢出是未定义行为，编译器有权据此删除溢出检测；无符号回绕则完全可预测。</li>
+<li>截断让长度变小，常见于上层用 64 位校验、下层用 32 位字段的接口。</li>
+<li>符号与无符号混用时负数会变成巨大正数，校验与使用必须用同一类型。</li>
+<li>长度计算是溢出重灾区，「个数 × 单位大小」必须检查 SIZE_MAX。</li>
+<li>__builtin_mul_overflow 一类内建函数与 __int128 中间结果，是比手写 if 更可靠的检测手段。</li>
+</ul>
+<h2 id="_2">动手实践</h2>
+<ol>
+<li>用 UBSan 观察有符号溢出：</li>
+</ol>
+<p><code>bash
+   gcc -fsanitize=undefined -g -o signed_overflow signed_overflow.c
+   ./signed_overflow</code></p>
+<ol start="2">
+<li>用 -O2 编译后对比汇编，确认溢出检测分支被优化掉：</li>
+</ol>
+<p><code>bash
+   gcc -O0 -S -o s0.s signed_overflow.c
+   gcc -O2 -S -o s2.s signed_overflow.c
+   diff s0.s s2.s</code></p>
+<ol start="3">
+<li>
+<p>写一个程序分别用 int 与 size_t 接收 -1，观察两者在 printf 中的输出差异。</p>
+</li>
+<li>
+<p>把本章漏洞版与修复版编译运行，用 GDB 观察 malloc 实际申请到的字节数：</p>
+</li>
+</ol>
+<p><code>gdb
+   (gdb) break malloc
+   (gdb) run
+   (gdb) p $rdi</code></p>
+<ol start="5">
+<li>在自己的代码里搜索长度变量，确认声明、传参、赋值三处类型一致。</li>
+</ol>
+<div class="pager"><a class="prev" href="ch10-堆漏洞.html"><small>上一章</small><b>第 10 章 堆漏洞</b></a><a class="next" href="ch12-指针与生命周期问题.html"><small>下一章</small><b>第 12 章 指针与对象生命周期</b></a></div>
+</main>
+<nav class="toc-right">
+<div class="t-h">本页目录</div>
+<a class="lv2" href="#111">11.1 两种整数问题，语义完全不同</a>
+<a class="lv2" href="#112-64-32">11.2 截断：64 位到 32 位</a>
+<a class="lv2" href="#113">11.3 符号与无符号的比较陷阱</a>
+<a class="lv2" href="#114">11.4 乘法与加法溢出</a>
+<a class="lv2" href="#115-cwe-190-cwe-191">11.5 CWE-190 与 CWE-191</a>
+<a class="lv2" href="#116">11.6 安全的计算手段</a>
+<a class="lv2" href="#117">11.7 长度校验与实际使用类型不一致</a>
+<a class="lv2" href="#118">11.8 漏洞版与修复版</a>
+<a class="lv2" href="#119">11.9 类型提升与隐式转换规则</a>
+<a class="lv2" href="#1110">11.10 下溢与负长度</a>
+<a class="lv2" href="#1111">11.11 审计整数问题的清单</a>
+<a class="lv2" href="#1112-size_t">11.12 一个常见误区：改成 size_t 就安全了吗</a>
+<a class="lv2" href="#_1">本章小结</a>
+<a class="lv2" href="#_2">动手实践</a>
+</nav>
+</div>
+</div>
+
+<div id="searchPanel"></div>
+<script>window.__SEARCH_INDEX__ = "../search-index.json";</script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

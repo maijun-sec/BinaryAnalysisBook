@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 30 章 pwntools 使用 | 二进制程序分析与 Pwn 入门</title>
+<meta name="description" content="第 30 章 pwntools 使用 本章目标 ：掌握 pwntools 的核心对象与常用接口，把「手工敲 socket 收发字节」变成几行可复用的 Python 代码。 - 用 ELF、process、remote、gdb.debug 四类对象统一处理本地与远程目标 - 用 context 设置架构与日志级别，让脚本">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="btn menu-btn" id="menuBtn" title="目录">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">BP</span><span>二进制程序分析与 Pwn 入门</span></a>
+  <span class="spacer"></span>
+  <div class="searchbox">
+    <input id="searchInput" type="search" placeholder="搜索全书内容…" autocomplete="off">
+    <kbd>Ctrl K</kbd>
+  </div>
+  <a class="btn" href="../figures.html">图示</a>
+  <button class="btn" id="themeBtn" title="切换主题">☾</button>
+</header>
+
+<aside class="sidebar">
+<div class="side-part">开始之前</div>
+<a class="side-link" href="../part0-start/ch00-如何使用这本书.html"><span class="num">00</span>第 0 章 如何使用这本书</a>
+<div class="side-part">第一部分 二进制分析基础</div>
+<a class="side-link" href="../part1-basics/ch01-认识二进制程序.html"><span class="num">01</span>第 1 章 认识二进制程序</a>
+<a class="side-link" href="../part1-basics/ch02-ELF文件格式.html"><span class="num">02</span>第 2 章 ELF 文件格式</a>
+<a class="side-link" href="../part1-basics/ch03-二进制如何被加载.html"><span class="num">03</span>第 3 章 二进制是如何被加载的</a>
+<a class="side-link" href="../part1-basics/ch04-x86-64汇编入门.html"><span class="num">04</span>第 4 章 x86-64 汇编入门</a>
+<a class="side-link" href="../part1-basics/ch05-栈与栈帧.html"><span class="num">05</span>第 5 章 栈与栈帧</a>
+<a class="side-link" href="../part1-basics/ch06-安全编译选项.html"><span class="num">06</span>第 6 章 安全编译选项</a>
+<a class="side-link" href="../part1-basics/ch07-第一次动手分析.html"><span class="num">07</span>第 7 章 第一次动手分析</a>
+<div class="side-part">第二部分 二进制漏洞介绍</div>
+<a class="side-link" href="../part2-vulns/ch08-内存布局与内存安全.html"><span class="num">08</span>第 8 章 内存布局与内存安全</a>
+<a class="side-link" href="../part2-vulns/ch09-栈溢出.html"><span class="num">09</span>第 9 章 栈缓冲区溢出</a>
+<a class="side-link" href="../part2-vulns/ch10-堆漏洞.html"><span class="num">10</span>第 10 章 堆漏洞</a>
+<a class="side-link" href="../part2-vulns/ch11-整数溢出与回绕.html"><span class="num">11</span>第 11 章 整数溢出与回绕</a>
+<a class="side-link" href="../part2-vulns/ch12-指针与生命周期问题.html"><span class="num">12</span>第 12 章 指针与对象生命周期</a>
+<a class="side-link" href="../part2-vulns/ch13-越界访问与off-by-one.html"><span class="num">13</span>第 13 章 越界访问与 off-by-one</a>
+<a class="side-link" href="../part2-vulns/ch14-格式化字符串漏洞.html"><span class="num">14</span>第 14 章 格式化字符串漏洞</a>
+<a class="side-link" href="../part2-vulns/ch15-信息泄露.html"><span class="num">15</span>第 15 章 信息泄露</a>
+<a class="side-link" href="../part2-vulns/ch16-其他逻辑类漏洞.html"><span class="num">16</span>第 16 章 其他逻辑类漏洞</a>
+<div class="side-part">第三部分 漏洞利用</div>
+<a class="side-link" href="../part3-exploit/ch17-漏洞利用原理.html"><span class="num">17</span>第 17 章 漏洞利用的原理</a>
+<a class="side-link" href="../part3-exploit/ch18-ROP基础.html"><span class="num">18</span>第 18 章 ROP 基础</a>
+<a class="side-link" href="../part3-exploit/ch19-ret2libc与libc泄露.html"><span class="num">19</span>第 19 章 ret2libc 与 libc 泄露</a>
+<a class="side-link" href="../part3-exploit/ch20-GOT-PLT与ret2plt.html"><span class="num">20</span>第 20 章 GOT/PLT 与 ret2plt</a>
+<a class="side-link" href="../part3-exploit/ch21-格式化字符串漏洞利用.html"><span class="num">21</span>第 21 章 格式化字符串漏洞的利用</a>
+<a class="side-link" href="../part3-exploit/ch22-堆利用入门.html"><span class="num">22</span>第 22 章 堆利用入门</a>
+<a class="side-link" href="../part3-exploit/ch23-绕过保护.html"><span class="num">23</span>第 23 章 绕过保护机制</a>
+<a class="side-link" href="../part3-exploit/ch24-SROP与高级技巧.html"><span class="num">24</span>第 24 章 SROP 与进阶技巧</a>
+<a class="side-link" href="../part3-exploit/ch25-one_gadget与实战.html"><span class="num">25</span>第 25 章 one_gadget 与完整实战</a>
+<div class="side-part">第四部分 pwn 工具的使用</div>
+<a class="side-link" href="ch26-静态分析工具.html"><span class="num">26</span>第 26 章 静态分析工具</a>
+<a class="side-link" href="ch27-动态分析工具.html"><span class="num">27</span>第 27 章 动态分析工具</a>
+<a class="side-link" href="ch28-Sanitizer与内存检测.html"><span class="num">28</span>第 28 章 Sanitizer 与内存检测</a>
+<a class="side-link" href="ch29-模糊测试与自动发现.html"><span class="num">29</span>第 29 章 模糊测试与自动发现</a>
+<a class="side-link active" href="ch30-Pwntools使用.html"><span class="num">30</span>第 30 章 pwntools 使用</a>
+<a class="side-link" href="ch31-环境搭建与工作流.html"><span class="num">31</span>第 31 章 环境搭建与工作流</a>
+<div class="side-part">第五部分 从入门到进阶</div>
+<a class="side-link" href="../part5-roadmap/ch32-学习路线图.html"><span class="num">32</span>第 32 章 学习路线图</a>
+<a class="side-link" href="../part5-roadmap/ch33-CTF解题工作流.html"><span class="num">33</span>第 33 章 CTF 解题工作流</a>
+<a class="side-link" href="../part5-roadmap/ch34-常用速查表.html"><span class="num">34</span>第 34 章 常用速查表</a>
+<a class="side-link" href="../part5-roadmap/ch35-进阶方向与资源.html"><span class="num">35</span>第 35 章 进阶方向与学习资源</a>
+</aside>
+
+<div class="main">
+<div class="page">
+<main class="content">
+<h1 id="30-pwntools">第 30 章 pwntools 使用</h1>
+<blockquote>
+<p><strong>本章目标</strong>：掌握 pwntools 的核心对象与常用接口，把「手工敲 socket 收发字节」变成几行可复用的 Python 代码。
+- 用 ELF、process、remote、gdb.debug 四类对象统一处理本地与远程目标
+- 用 context 设置架构与日志级别，让脚本的字节序不再出错
+- 用 ROP、fmtstr_payload、cyclic 构造 payload 并定位溢出偏移
+- 熟练使用常用 IO 方法，并知道 send 阻塞、gdb 找不到等常见报错的处理方式</p>
+</blockquote>
+<p>本章示例基于 pwntools &gt;= 4.0。</p>
+<h2 id="301">30.1 安装与依赖</h2>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>sudo<span class="w"> </span>apt<span class="w"> </span>update
+$<span class="w"> </span>sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>python3<span class="w"> </span>python3-dev<span class="w"> </span>python3-pip<span class="w"> </span>gdb
+$<span class="w"> </span>python3<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>--upgrade<span class="w"> </span>pwntools
+$<span class="w"> </span>python3<span class="w"> </span>-c<span class="w"> </span><span class="s2">"from pwn import *; print(context.arch)"</span>
+</code></pre></div>
+
+<p>pwntools 官方面向 Linux 与 macOS；Windows 上建议放进 WSL 里跑。</p>
+<p>pwntools 依赖不少需要现场编译的扩展，装不上时最常见的原因是系统缺少编译工具链或头文件。装好后可以用 <code>python3 -c "from pwn import *; print(context.arch)"</code> 验证导入是否正常。命令行入口 <code>pwn</code> 除了 <code>checksec</code>，还有 <code>asm</code>、<code>elf</code>、<code>disasm</code> 等子命令，可以当小工具用。</p>
+<p>多人共用一台机器时，建议用虚拟环境隔离依赖，避免不同项目的 pwntools 版本互相覆盖：</p>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>python3<span class="w"> </span>-m<span class="w"> </span>venv<span class="w"> </span>~/.venvs/pwn
+$<span class="w"> </span><span class="nb">source</span><span class="w"> </span>~/.venvs/pwn/bin/activate
+$<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>--upgrade<span class="w"> </span>pwntools
+</code></pre></div>
+
+<p>升级依赖时 pwntools 会提示运行 <code>python3 -m pwnlib.update</code>，照做即可补齐可选组件。<code>python3-dev</code> 提供编译部分依赖所需的头文件，<code>gdb</code> 是 <code>gdb.debug()</code> 的前提。装完之后可以再用 <code>python3 -m pwnlib.update</code> 拉齐可选依赖。</p>
+<p>pwntools 自带命令行入口 <code>pwn</code>，其中最常用的是 <code>pwn checksec</code>：</p>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>pwn<span class="w"> </span>checksec<span class="w"> </span>--file<span class="w"> </span>./vuln
+</code></pre></div>
+
+<h2 id="302-elfprocessremotegdb">30.2 核心对象：ELF、process、remote、gdb</h2>
+<p>图 30-1 是一个 pwntools 脚本的骨架与常用 API 表。</p>
+<p><img alt="pwntools 脚本骨架" src="../images/34-pwntools-script.svg" /></p>
+<p><strong>图 30-1 pwntools 脚本骨架：上半部分是脚本的基本结构，下半部分是常用 API 与用途对照</strong></p>
+<p>一个典型脚本长这样：</p>
+<div class="codehilite"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">pwn</span><span class="w"> </span><span class="kn">import</span> <span class="o">*</span>
+
+<span class="n">context</span><span class="o">.</span><span class="n">arch</span> <span class="o">=</span> <span class="s1">'amd64'</span>          <span class="c1"># 目标架构，决定 pack 的字节序与宽度</span>
+<span class="n">context</span><span class="o">.</span><span class="n">log_level</span> <span class="o">=</span> <span class="s1">'info'</span>       <span class="c1"># 改成 'debug' 可打印收发的数据</span>
+
+<span class="n">elf</span> <span class="o">=</span> <span class="n">ELF</span><span class="p">(</span><span class="s1">'./vuln'</span><span class="p">)</span>              <span class="c1"># 解析目标 ELF</span>
+<span class="n">libc</span> <span class="o">=</span> <span class="n">ELF</span><span class="p">(</span><span class="s1">'./libc.so.6'</span><span class="p">)</span>        <span class="c1"># 解析配套 libc</span>
+
+<span class="n">p</span> <span class="o">=</span> <span class="n">process</span><span class="p">(</span><span class="s1">'./vuln'</span><span class="p">)</span>            <span class="c1"># 启动本地进程</span>
+<span class="c1"># p = remote('127.0.0.1', 13337)  # 或连接远程服务</span>
+</code></pre></div>
+
+<p>ELF 对象提供的信息：</p>
+<table>
+<thead>
+<tr>
+<th>写法</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>elf.plt['puts']</code></td>
+<td>puts 在 PLT 中的地址</td>
+</tr>
+<tr>
+<td><code>elf.got['puts']</code></td>
+<td>puts 在 GOT 中的地址</td>
+</tr>
+<tr>
+<td><code>elf.symbols['main']</code></td>
+<td>main 的地址</td>
+</tr>
+<tr>
+<td><code>elf.bss(0x100)</code></td>
+<td>.bss 中偏移 0x100 处的地址</td>
+</tr>
+<tr>
+<td><code>elf.search(b'/bin/sh')</code></td>
+<td>在文件中查找字符串的位置</td>
+</tr>
+<tr>
+<td><code>elf.checksec()</code></td>
+<td>打印安全属性</td>
+</tr>
+<tr>
+<td><code>libc.symbols['system']</code></td>
+<td>libc 中 system 的偏移</td>
+</tr>
+<tr>
+<td><code>libc.search(b'/bin/sh')</code></td>
+<td>libc 中 /bin/sh 的偏移</td>
+</tr>
+</tbody>
+</table>
+<p>（表里的地址在本地运行时是文件内的虚拟地址；PIE 打开时，真正的地址要等程序运行起来、泄露基址之后才能算出来。）</p>
+<p>除了表中的属性，ELF 对象还提供一些便捷方法：<code>elf.search(b'/bin/sh')</code> 在文件中查找字符串位置，<code>elf.bss(0x100)</code> 给出 .bss 中某处的地址，<code>elf.read(0x1000, 4)</code> 读文件指定偏移的内容，<code>elf.get_section_by_name('.text')</code> 取到具体的节对象。libc 对象用起来完全一样。</p>
+<p>一个典型场景是把 <code>elf</code> 和 <code>libc</code> 两个对象配合起来：<code>elf</code> 提供目标自身的 PLT、GOT 与函数地址，<code>libc</code> 提供 libc 内部函数的偏移。泄露出 libc 基址之后，把 <code>libc.symbols['system']</code> 加上基址就得到真实地址，再配合 <code>rop.call()</code> 调用，整条利用链就串起来了。</p>
+<p>本地与远程用同一套 IO 代码，差别只在构造目标对象那一行，这是 pwntools 最大的价值。</p>
+<p>process 对象还提供了 <code>p.stdin</code>、<code>p.stdout</code>、<code>p.stderr</code> 三个管道对象，可以直接读写；<code>p.alive()</code> 判断进程是否还在运行，<code>p.poll()</code> 返回退出状态，<code>p.wait()</code> 等待结束，<code>p.clean()</code> 丢掉残留数据。remote 对象则多出 <code>p.sock</code>、<code>p.connected()</code> 这类网络相关的接口。</p>
+<div class="codehilite"><pre><span></span><code><span class="c1"># 附加到正在运行的进程做调试</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="n">pid</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">fork</span><span class="p">()</span>
+<span class="k">if</span> <span class="n">pid</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+    <span class="n">os</span><span class="o">.</span><span class="n">execv</span><span class="p">(</span><span class="s1">'./vuln'</span><span class="p">,</span> <span class="p">[</span><span class="s1">'./vuln'</span><span class="p">])</span>
+<span class="k">else</span><span class="p">:</span>
+    <span class="n">gdb</span><span class="o">.</span><span class="n">attach</span><span class="p">(</span><span class="n">pid</span><span class="p">,</span> <span class="s1">'b *main</span><span class="se">\n</span><span class="s1">c</span><span class="se">\n</span><span class="s1">'</span><span class="p">)</span>
+</code></pre></div>
+
+<p><code>gdb.debug()</code> 是更常用的做法：它直接以调试模式启动目标，并把一段 GDB 脚本交给它执行。</p>
+<div class="codehilite"><pre><span></span><code><span class="n">gdb</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s1">'./vuln'</span><span class="p">,</span> <span class="n">gdbscript</span><span class="o">=</span><span class="s1">'''</span>
+<span class="s1">b *main</span>
+<span class="s1">c</span>
+<span class="s1">'''</span><span class="p">)</span>
+</code></pre></div>
+
+<p><code>gdbscript</code> 的内容就是普通 GDB 命令，多行用三引号包裹。调试结束后进程退出，脚本随之结束，适合「先看清某个函数再继续写利用」的节奏。</p>
+<h2 id="303-context">30.3 context：架构与日志级别</h2>
+<p><code>context</code> 是 pwntools 的全局配置，写在脚本最前面：</p>
+<div class="codehilite"><pre><span></span><code><span class="n">context</span><span class="o">.</span><span class="n">binary</span> <span class="o">=</span> <span class="s1">'./vuln'</span>        <span class="c1"># 自动设置 arch 与 endian</span>
+<span class="n">context</span><span class="o">.</span><span class="n">log_level</span> <span class="o">=</span> <span class="s1">'debug'</span>      <span class="c1"># 打开后能看到 [+] Received / [&gt;] Sent</span>
+</code></pre></div>
+
+<p>除了 <code>arch</code> 与 <code>log_level</code>，常用的还有 <code>context.os</code>（决定用哪套系统调用约定，默认 <code>linux</code>）、<code>context.endian</code>（大小端，默认小端）、<code>context.bits</code>（由架构推导）。<code>context.clear()</code> 可以把全局配置恢复到初始状态，一份脚本里要切换多种架构时很有用。</p>
+<ul>
+<li><code>context.arch</code>：<code>'amd64'</code>、<code>'i386'</code>、<code>'arm'</code>、<code>'aarch64'</code>、<code>'mips'</code> 等。架构错了，<code>p64</code> 与 <code>p32</code> 就会用错宽度。</li>
+<li><code>context.binary = './vuln'</code>：直接读目标自动确定架构与端序，比手写 <code>context.arch</code> 更省心。</li>
+<li><code>context.log_level</code>：<code>'debug'</code> 会打印每一笔收发数据，调试 IO 时非常有用；稳定后改成 <code>'info'</code> 或 <code>'error'</code>。</li>
+<li><code>context.timeout</code>：全局超时，影响所有阻塞调用。</li>
+</ul>
+<h2 id="304-payload">30.4 构造 payload</h2>
+<p><strong>ROP 链</strong></p>
+<div class="codehilite"><pre><span></span><code><span class="n">rop</span> <span class="o">=</span> <span class="n">ROP</span><span class="p">(</span><span class="n">elf</span><span class="p">)</span>
+<span class="n">rop</span><span class="o">.</span><span class="n">call</span><span class="p">(</span><span class="n">elf</span><span class="o">.</span><span class="n">plt</span><span class="p">[</span><span class="s1">'puts'</span><span class="p">],</span> <span class="n">libc</span><span class="o">.</span><span class="n">symbols</span><span class="p">[</span><span class="s1">'puts'</span><span class="p">])</span>   <span class="c1"># 调用 puts，把 puts 的真实地址打出来</span>
+<span class="n">rop</span><span class="o">.</span><span class="n">call</span><span class="p">(</span><span class="n">elf</span><span class="o">.</span><span class="n">plt</span><span class="p">[</span><span class="s1">'main'</span><span class="p">])</span>                         <span class="c1"># 再跳回 main，重新走一遍流程</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="n">rop</span><span class="o">.</span><span class="n">dump</span><span class="p">())</span>                                 <span class="c1"># 打印这条链由哪些 gadget 组成</span>
+<span class="n">payload</span> <span class="o">=</span> <span class="n">rop</span><span class="o">.</span><span class="n">chain</span><span class="p">()</span>                             <span class="c1"># 生成最终的字节串</span>
+</code></pre></div>
+
+<p><code>ROP</code> 会用 ropgadget 在二进制里挖掘 gadget。构造时如果目标地址不能含某些字节，可以加上 <code>badchars</code> 参数：</p>
+<div class="codehilite"><pre><span></span><code><span class="n">rop</span> <span class="o">=</span> <span class="n">ROP</span><span class="p">(</span><span class="n">elf</span><span class="p">,</span> <span class="n">badchars</span><span class="o">=</span><span class="sa">b</span><span class="s1">'</span><span class="se">\x00</span><span class="s1">'</span><span class="p">)</span>
+</code></pre></div>
+
+<p><strong>格式化字符串写入</strong></p>
+<div class="codehilite"><pre><span></span><code><span class="n">offset</span> <span class="o">=</span> <span class="mi">6</span>                                       <span class="c1"># 格式串参数从第几个位置开始</span>
+<span class="n">payload</span> <span class="o">=</span> <span class="n">fmtstr_payload</span><span class="p">(</span><span class="n">offset</span><span class="p">,</span> <span class="p">{</span><span class="n">target_addr</span><span class="p">:</span> <span class="n">value</span><span class="p">},</span> <span class="n">write_size</span><span class="o">=</span><span class="s1">'short'</span><span class="p">)</span>
+</code></pre></div>
+
+<p><code>fmtstr_payload</code> 会自动构造出「先泄露、再对齐、最后用 %n 写入」的完整负载。</p>
+<p>偏移量指的是格式串参数从第几个位置开始被 printf 读取，它取决于栈上的布局与调用约定，通常需要实测：先让程序打印一次栈上的若干个指针，找出其中看起来像栈地址的那个，它的位置就是偏移。pwntools 的 <code>fmtstr_payload</code> 已经处理了对齐与写入顺序，直接用即可。<code>write_size</code> 指定每次写入的字节数（'byte'、'short'、'int' 等）。偏移量通常先用 <code>cyclic</code> 的办法或打循环测试确定。</p>
+<p><strong>定位溢出偏移</strong></p>
+<div class="codehilite"><pre><span></span><code><span class="n">payload</span> <span class="o">=</span> <span class="n">cyclic</span><span class="p">(</span><span class="mi">300</span><span class="p">)</span>
+<span class="n">p</span><span class="o">.</span><span class="n">sendline</span><span class="p">(</span><span class="n">payload</span><span class="p">)</span>
+<span class="c1"># 程序崩溃后，在 gdb 里拿到被覆盖的返回地址，再用：</span>
+<span class="n">offset</span> <span class="o">=</span> <span class="n">cyclic_find</span><span class="p">(</span><span class="mh">0x6161616161616161</span><span class="p">)</span>
+</code></pre></div>
+
+<p><code>cyclic_find</code> 既接受整数也接受字节串，返回该值在循环模式中的偏移。</p>
+<p>构造 payload 时还有几个常用小工具：<code>p32</code> 与 <code>p64</code> 按架构打包整数，<code>flat()</code> 把若干值依次拼接，<code>fit()</code> 按字节数对齐到指定宽度，<code>elf.bss()</code> 取得可写的缓冲区地址，<code>asm()</code> 直接把汇编字符串汇编成机器码，<code>shellcraft</code> 则提供了现成的 shellcode 片段生成器。</p>
+<h2 id="305-io">30.5 常用 IO 方法</h2>
+<table>
+<thead>
+<tr>
+<th>方法</th>
+<th>作用</th>
+<th>备注</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>send(data)</code></td>
+<td>发送原始字节</td>
+<td>不补换行</td>
+</tr>
+<tr>
+<td><code>sendline(data)</code></td>
+<td>发送并追加换行</td>
+<td>最常用</td>
+</tr>
+<tr>
+<td><code>recv(n)</code></td>
+<td>接收恰好 n 字节</td>
+<td>n 不足会一直等</td>
+</tr>
+<tr>
+<td><code>recvline()</code></td>
+<td>接收一行</td>
+<td>含行尾换行</td>
+</tr>
+<tr>
+<td><code>recvuntil(delim)</code></td>
+<td>接收直到分隔符</td>
+<td>含分隔符本身</td>
+</tr>
+<tr>
+<td><code>recvall()</code></td>
+<td>接收剩余全部数据</td>
+<td>直到对端关闭</td>
+</tr>
+<tr>
+<td><code>sendlineafter(delim, data)</code></td>
+<td>等到分隔符后发送一行</td>
+<td>远程交互首选</td>
+</tr>
+<tr>
+<td><code>sendafter(delim, data)</code></td>
+<td>等到分隔符后发送</td>
+<td>不补换行</td>
+</tr>
+<tr>
+<td><code>interactive()</code></td>
+<td>接管输入输出</td>
+<td>手动收尾时用</td>
+</tr>
+<tr>
+<td><code>clean()</code></td>
+<td>丢弃缓冲区里的残留数据</td>
+<td>防止读到旧数据</td>
+</tr>
+<tr>
+<td><code>unrecv(data)</code></td>
+<td>把数据塞回缓冲区</td>
+<td>用于构造假数据</td>
+</tr>
+</tbody>
+</table>
+<p>典型交互骨架：</p>
+<div class="codehilite"><pre><span></span><code><span class="n">p</span><span class="o">.</span><span class="n">recvuntil</span><span class="p">(</span><span class="sa">b</span><span class="s1">'name: '</span><span class="p">)</span>        <span class="c1"># 先等提示符，再发数据</span>
+<span class="n">p</span><span class="o">.</span><span class="n">sendlineafter</span><span class="p">(</span><span class="sa">b</span><span class="s1">'name: '</span><span class="p">,</span> <span class="sa">b</span><span class="s1">'AAAA'</span><span class="p">)</span>
+<span class="n">p</span><span class="o">.</span><span class="n">interactive</span><span class="p">()</span>
+</code></pre></div>
+
+<blockquote class="callout-note">
+<p><strong>注意</strong>
+- pwntools 默认会一直等待对端数据。所有可能阻塞的调用都建议显式给 <code>timeout</code> 参数，或者设置 <code>context.timeout</code>。
+- <code>recvuntil</code> 用的分隔符必须和程序实际输出的完全一致，多一个空格或少一个换行都会卡住。打开 <code>context.log_level = 'debug'</code> 看清程序到底吐了什么。</p>
+</blockquote>
+<p><code>recvall</code> 与 <code>recv</code> 的区别值得注意：<code>recv(n)</code> 要求凑够 n 个字节才算成功，<code>recvall()</code> 则是把剩下的全部读光直到对端关闭。做「先收一大段再解析」的程序时用 <code>recvall()</code> 更省事，但也更容易因为对端不关闭而一直等，所以同样需要配合 <code>timeout</code> 使用。</p>
+<p>所有接收类方法都接受 <code>timeout</code> 参数，写法是 <code>p.recvuntil(b'name: ', timeout=2)</code>。超时后 pwntools 会抛出异常，配合 <code>try/except</code> 就能把「程序没有按预期输出」这种情况变成可处理的分支，而不是让脚本直接崩掉。</p>
+<h2 id="306">30.6 本地调试与远程脚本的差异</h2>
+<table>
+<thead>
+<tr>
+<th>方面</th>
+<th>本地</th>
+<th>远程</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>目标对象</td>
+<td><code>process('./vuln')</code></td>
+<td><code>remote(host, port)</code></td>
+</tr>
+<tr>
+<td>libc 来源</td>
+<td>本机就是 libc</td>
+<td>需要题目提供或从泄露地址反查</td>
+</tr>
+<tr>
+<td>PIE 基址</td>
+<td>关闭 ASLR 后已知</td>
+<td>必须先泄露</td>
+</tr>
+<tr>
+<td>调试</td>
+<td>可用 <code>gdb.debug()</code></td>
+<td>无法直接调试，只能分析数据</td>
+</tr>
+<tr>
+<td>失败表现</td>
+<td>立刻崩溃退出</td>
+<td>超时或连接断开</td>
+</tr>
+</tbody>
+</table>
+<p>把脚本拆成「泄露地址、计算地址、构造 payload、触发漏洞」四个函数是个好习惯。远程测试失败时，先打印出泄露到的地址是否合理，再看构造出的 payload 长度是否与预期一致，这样能把问题定位到具体一段。</p>
+<p>远程脚本要额外处理两类问题：程序没按预期输出时的超时，以及中途连接断开时的异常。写的时候把「泄露地址」「构造 payload」「触发漏洞」三段用函数分开，远程失败时能快速定位是哪一段出的问题。</p>
+<h2 id="307">30.7 常见报错与排查</h2>
+<table>
+<thead>
+<tr>
+<th>现象</th>
+<th>常见原因</th>
+<th>处理</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ImportError: No module named pwnlib</code></td>
+<td>没装或装到了别的 Python</td>
+<td><code>python3 -m pip install --upgrade pwntools</code>，确认解释器版本一致</td>
+</tr>
+<tr>
+<td><code>ImportError: No module named 'cffi'</code></td>
+<td>缺编译依赖</td>
+<td>安装 <code>python3-dev</code> 后重装</td>
+</tr>
+<tr>
+<td><code>Could not find gdb</code></td>
+<td>没装 gdb 或不在 PATH</td>
+<td>安装 <code>gdb</code>；多架构用 <code>gdb-multiarch</code></td>
+</tr>
+<tr>
+<td><code>Context arch mismatch</code></td>
+<td><code>context.arch</code> 与目标不符</td>
+<td>用 <code>context.binary = './vuln'</code> 自动设置</td>
+</tr>
+<tr>
+<td><code>KeyError: 'main'</code></td>
+<td>目标被 strip</td>
+<td>用 <code>nm</code> 找地址，或用 <code>elf.search</code></td>
+</tr>
+<tr>
+<td>脚本卡在 <code>send</code></td>
+<td>对端没在读，或没先收提示符</td>
+<td>先 <code>recvuntil</code>；加 <code>timeout</code></td>
+</tr>
+<tr>
+<td><code>EOFError</code> / 目标退出</td>
+<td>程序崩了或正常结束</td>
+<td>先分清是崩溃还是正常退出；崩溃时回看 debug 日志</td>
+</tr>
+</tbody>
+</table>
+<p>排查的顺序建议固定下来：先看 debug 日志里的收发字节，再看架构与字节序是否匹配，最后才怀疑偏移和分隔符。绝大多数「脚本没反应」的问题在第一步就能看出来。</p>
+<p>还有一类常见问题要单独记住：<code>p32</code> 与 <code>p64</code> 的宽度必须和目标架构一致。目标是 32 位却用了 <code>p64</code>，写出的地址会多出四个零，直接把栈打乱；目标开了 PIE 却用了文件里的绝对地址，也会在第一次使用时就崩掉。写脚本时用 <code>context.arch</code> 与 <code>context.binary</code> 统一管理，比手动记忆更可靠。</p>
+<ul>
+<li>排查时先看 <code>debug</code> 日志，确认最后到底收发了什么。</li>
+</ul>
+<p>调试顺序永远是：先让 <code>context.log_level = 'debug'</code> 跑一遍，把收发的原始字节抄下来；再怀疑字节序、偏移或分隔符。</p>
+<h2 id="_1">本章小结</h2>
+<ul>
+<li>pwntools 用 ELF、process、remote、gdb 四类对象覆盖「解析目标、跑目标、连目标、调目标」。</li>
+<li><code>context.arch</code> 决定字节序与宽度，<code>context.log_level = 'debug'</code> 是排查 IO 问题的第一手段。</li>
+<li><code>ROP</code> 挖 gadget 并生成链，<code>fmtstr_payload</code> 生成格式化字符串写入负载，<code>cyclic_find</code> 定位溢出偏移。</li>
+<li>常用 IO 里 <code>recvuntil</code> 与 <code>sendlineafter</code> 组合使用最频繁，<code>clean()</code> 用来清掉残留数据。</li>
+<li>本地与远程共用一套脚本，差别集中在目标对象、libc 来源和 PIE 基址三处。</li>
+</ul>
+<p>一个实用的写法是让脚本自己决定连本地还是连远程：</p>
+<div class="codehilite"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+
+<span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">sys</span><span class="o">.</span><span class="n">argv</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="ow">and</span> <span class="n">sys</span><span class="o">.</span><span class="n">argv</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="s1">'remote'</span><span class="p">:</span>
+    <span class="n">p</span> <span class="o">=</span> <span class="n">remote</span><span class="p">(</span><span class="s1">'127.0.0.1'</span><span class="p">,</span> <span class="mi">13337</span><span class="p">)</span>
+<span class="k">else</span><span class="p">:</span>
+    <span class="n">p</span> <span class="o">=</span> <span class="n">process</span><span class="p">(</span><span class="s1">'./vuln'</span><span class="p">)</span>
+</code></pre></div>
+
+<p>这样调试时用本地、提交时只改一个参数，不必维护两份脚本。
+- 报错排查先看 debug 日志，再查架构、依赖与分隔符。</p>
+<h2 id="_2">动手实践</h2>
+<ol>
+<li>安装并验证：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span>python3<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>--upgrade<span class="w"> </span>pwntools
+$<span class="w"> </span>python3<span class="w"> </span>-c<span class="w"> </span><span class="s2">"from pwn import *; print(context.arch, context.bits)"</span>
+</code></pre></div>
+
+<ol start="2">
+<li>写一个能跑通的骨架脚本：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">pwn</span><span class="w"> </span><span class="kn">import</span> <span class="o">*</span>
+
+<span class="n">context</span><span class="o">.</span><span class="n">binary</span> <span class="o">=</span> <span class="s1">'./vuln'</span>
+<span class="n">context</span><span class="o">.</span><span class="n">log_level</span> <span class="o">=</span> <span class="s1">'debug'</span>
+
+<span class="n">elf</span> <span class="o">=</span> <span class="n">ELF</span><span class="p">(</span><span class="s1">'./vuln'</span><span class="p">)</span>
+<span class="n">libc</span> <span class="o">=</span> <span class="n">ELF</span><span class="p">(</span><span class="s1">'./libc.so.6'</span><span class="p">)</span>
+
+<span class="n">p</span> <span class="o">=</span> <span class="n">process</span><span class="p">(</span><span class="s1">'./vuln'</span><span class="p">)</span>
+<span class="n">p</span><span class="o">.</span><span class="n">recvuntil</span><span class="p">(</span><span class="sa">b</span><span class="s1">'name: '</span><span class="p">)</span>
+<span class="n">p</span><span class="o">.</span><span class="n">sendline</span><span class="p">(</span><span class="sa">b</span><span class="s1">'AAAA'</span><span class="p">)</span>
+<span class="n">p</span><span class="o">.</span><span class="n">interactive</span><span class="p">()</span>
+</code></pre></div>
+
+<ol start="3">
+<li>用 <code>elf.plt['puts']</code> 与 <code>libc.symbols['puts']</code> 构造一段泄露代码，并用 <code>rop.dump()</code> 打印链的结构，确认每个 gadget 的作用。</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="n">rop</span> <span class="o">=</span> <span class="n">ROP</span><span class="p">(</span><span class="n">elf</span><span class="p">)</span>
+<span class="n">rop</span><span class="o">.</span><span class="n">call</span><span class="p">(</span><span class="n">elf</span><span class="o">.</span><span class="n">plt</span><span class="p">[</span><span class="s1">'puts'</span><span class="p">],</span> <span class="n">libc</span><span class="o">.</span><span class="n">symbols</span><span class="p">[</span><span class="s1">'puts'</span><span class="p">])</span>
+<span class="n">rop</span><span class="o">.</span><span class="n">call</span><span class="p">(</span><span class="n">elf</span><span class="o">.</span><span class="n">plt</span><span class="p">[</span><span class="s1">'main'</span><span class="p">])</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">rop</span><span class="o">.</span><span class="n">dump</span><span class="p">())</span>
+</code></pre></div>
+
+<ol start="4">
+<li>用 <code>cyclic</code> 定位溢出偏移：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">pwn</span><span class="w"> </span><span class="kn">import</span> <span class="o">*</span>
+<span class="n">context</span><span class="o">.</span><span class="n">arch</span> <span class="o">=</span> <span class="s1">'amd64'</span>
+
+<span class="n">p</span> <span class="o">=</span> <span class="n">process</span><span class="p">(</span><span class="s1">'./vuln'</span><span class="p">)</span>
+<span class="n">p</span><span class="o">.</span><span class="n">sendline</span><span class="p">(</span><span class="n">cyclic</span><span class="p">(</span><span class="mi">300</span><span class="p">))</span>
+<span class="c1"># 崩溃后执行：</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">cyclic_find</span><span class="p">(</span><span class="mh">0x6161616161616161</span><span class="p">))</span>
+</code></pre></div>
+
+<ol start="5">
+<li>把脚本改成远程版，只改目标对象那一行，并给所有阻塞调用加上 <code>timeout</code>。</li>
+</ol>
+<div class="pager"><a class="prev" href="ch29-模糊测试与自动发现.html"><small>上一章</small><b>第 29 章 模糊测试与自动发现</b></a><a class="next" href="ch31-环境搭建与工作流.html"><small>下一章</small><b>第 31 章 环境搭建与工作流</b></a></div>
+</main>
+<nav class="toc-right">
+<div class="t-h">本页目录</div>
+<a class="lv2" href="#301">30.1 安装与依赖</a>
+<a class="lv2" href="#302-elfprocessremotegdb">30.2 核心对象：ELF、process、remote、gdb</a>
+<a class="lv2" href="#303-context">30.3 context：架构与日志级别</a>
+<a class="lv2" href="#304-payload">30.4 构造 payload</a>
+<a class="lv2" href="#305-io">30.5 常用 IO 方法</a>
+<a class="lv2" href="#306">30.6 本地调试与远程脚本的差异</a>
+<a class="lv2" href="#307">30.7 常见报错与排查</a>
+<a class="lv2" href="#_1">本章小结</a>
+<a class="lv2" href="#_2">动手实践</a>
+</nav>
+</div>
+</div>
+
+<div id="searchPanel"></div>
+<script>window.__SEARCH_INDEX__ = "../search-index.json";</script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

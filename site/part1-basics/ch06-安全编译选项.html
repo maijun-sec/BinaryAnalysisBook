@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 6 章 安全编译选项 | 二进制程序分析与 Pwn 入门</title>
+<meta name="description" content="第 6 章 安全编译选项 本章目标 读完本章，你能说清每一种常见防护机制&quot;做什么、怎么开、怎么关、怎么检查、攻击者因此失去什么&quot;，并能自己配置一个编译加固命令行。 解释栈保护 canary 的原理与三个强度级别 区分 PIE 与 ASLR 的作用对象 解释 Partial RELRO 与 Full RELRO 的差别 ">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="btn menu-btn" id="menuBtn" title="目录">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">BP</span><span>二进制程序分析与 Pwn 入门</span></a>
+  <span class="spacer"></span>
+  <div class="searchbox">
+    <input id="searchInput" type="search" placeholder="搜索全书内容…" autocomplete="off">
+    <kbd>Ctrl K</kbd>
+  </div>
+  <a class="btn" href="../figures.html">图示</a>
+  <button class="btn" id="themeBtn" title="切换主题">☾</button>
+</header>
+
+<aside class="sidebar">
+<div class="side-part">开始之前</div>
+<a class="side-link" href="../part0-start/ch00-如何使用这本书.html"><span class="num">00</span>第 0 章 如何使用这本书</a>
+<div class="side-part">第一部分 二进制分析基础</div>
+<a class="side-link" href="ch01-认识二进制程序.html"><span class="num">01</span>第 1 章 认识二进制程序</a>
+<a class="side-link" href="ch02-ELF文件格式.html"><span class="num">02</span>第 2 章 ELF 文件格式</a>
+<a class="side-link" href="ch03-二进制如何被加载.html"><span class="num">03</span>第 3 章 二进制是如何被加载的</a>
+<a class="side-link" href="ch04-x86-64汇编入门.html"><span class="num">04</span>第 4 章 x86-64 汇编入门</a>
+<a class="side-link" href="ch05-栈与栈帧.html"><span class="num">05</span>第 5 章 栈与栈帧</a>
+<a class="side-link active" href="ch06-安全编译选项.html"><span class="num">06</span>第 6 章 安全编译选项</a>
+<a class="side-link" href="ch07-第一次动手分析.html"><span class="num">07</span>第 7 章 第一次动手分析</a>
+<div class="side-part">第二部分 二进制漏洞介绍</div>
+<a class="side-link" href="../part2-vulns/ch08-内存布局与内存安全.html"><span class="num">08</span>第 8 章 内存布局与内存安全</a>
+<a class="side-link" href="../part2-vulns/ch09-栈溢出.html"><span class="num">09</span>第 9 章 栈缓冲区溢出</a>
+<a class="side-link" href="../part2-vulns/ch10-堆漏洞.html"><span class="num">10</span>第 10 章 堆漏洞</a>
+<a class="side-link" href="../part2-vulns/ch11-整数溢出与回绕.html"><span class="num">11</span>第 11 章 整数溢出与回绕</a>
+<a class="side-link" href="../part2-vulns/ch12-指针与生命周期问题.html"><span class="num">12</span>第 12 章 指针与对象生命周期</a>
+<a class="side-link" href="../part2-vulns/ch13-越界访问与off-by-one.html"><span class="num">13</span>第 13 章 越界访问与 off-by-one</a>
+<a class="side-link" href="../part2-vulns/ch14-格式化字符串漏洞.html"><span class="num">14</span>第 14 章 格式化字符串漏洞</a>
+<a class="side-link" href="../part2-vulns/ch15-信息泄露.html"><span class="num">15</span>第 15 章 信息泄露</a>
+<a class="side-link" href="../part2-vulns/ch16-其他逻辑类漏洞.html"><span class="num">16</span>第 16 章 其他逻辑类漏洞</a>
+<div class="side-part">第三部分 漏洞利用</div>
+<a class="side-link" href="../part3-exploit/ch17-漏洞利用原理.html"><span class="num">17</span>第 17 章 漏洞利用的原理</a>
+<a class="side-link" href="../part3-exploit/ch18-ROP基础.html"><span class="num">18</span>第 18 章 ROP 基础</a>
+<a class="side-link" href="../part3-exploit/ch19-ret2libc与libc泄露.html"><span class="num">19</span>第 19 章 ret2libc 与 libc 泄露</a>
+<a class="side-link" href="../part3-exploit/ch20-GOT-PLT与ret2plt.html"><span class="num">20</span>第 20 章 GOT/PLT 与 ret2plt</a>
+<a class="side-link" href="../part3-exploit/ch21-格式化字符串漏洞利用.html"><span class="num">21</span>第 21 章 格式化字符串漏洞的利用</a>
+<a class="side-link" href="../part3-exploit/ch22-堆利用入门.html"><span class="num">22</span>第 22 章 堆利用入门</a>
+<a class="side-link" href="../part3-exploit/ch23-绕过保护.html"><span class="num">23</span>第 23 章 绕过保护机制</a>
+<a class="side-link" href="../part3-exploit/ch24-SROP与高级技巧.html"><span class="num">24</span>第 24 章 SROP 与进阶技巧</a>
+<a class="side-link" href="../part3-exploit/ch25-one_gadget与实战.html"><span class="num">25</span>第 25 章 one_gadget 与完整实战</a>
+<div class="side-part">第四部分 pwn 工具的使用</div>
+<a class="side-link" href="../part4-tools/ch26-静态分析工具.html"><span class="num">26</span>第 26 章 静态分析工具</a>
+<a class="side-link" href="../part4-tools/ch27-动态分析工具.html"><span class="num">27</span>第 27 章 动态分析工具</a>
+<a class="side-link" href="../part4-tools/ch28-Sanitizer与内存检测.html"><span class="num">28</span>第 28 章 Sanitizer 与内存检测</a>
+<a class="side-link" href="../part4-tools/ch29-模糊测试与自动发现.html"><span class="num">29</span>第 29 章 模糊测试与自动发现</a>
+<a class="side-link" href="../part4-tools/ch30-Pwntools使用.html"><span class="num">30</span>第 30 章 pwntools 使用</a>
+<a class="side-link" href="../part4-tools/ch31-环境搭建与工作流.html"><span class="num">31</span>第 31 章 环境搭建与工作流</a>
+<div class="side-part">第五部分 从入门到进阶</div>
+<a class="side-link" href="../part5-roadmap/ch32-学习路线图.html"><span class="num">32</span>第 32 章 学习路线图</a>
+<a class="side-link" href="../part5-roadmap/ch33-CTF解题工作流.html"><span class="num">33</span>第 33 章 CTF 解题工作流</a>
+<a class="side-link" href="../part5-roadmap/ch34-常用速查表.html"><span class="num">34</span>第 34 章 常用速查表</a>
+<a class="side-link" href="../part5-roadmap/ch35-进阶方向与资源.html"><span class="num">35</span>第 35 章 进阶方向与学习资源</a>
+</aside>
+
+<div class="main">
+<div class="page">
+<main class="content">
+<h1 id="6">第 6 章 安全编译选项</h1>
+<blockquote>
+<p><strong>本章目标</strong></p>
+<p>读完本章，你能说清每一种常见防护机制"做什么、怎么开、怎么关、怎么检查、攻击者因此失去什么"，并能自己配置一个编译加固命令行。</p>
+<ul>
+<li>解释栈保护 canary 的原理与三个强度级别</li>
+<li>区分 PIE 与 ASLR 的作用对象</li>
+<li>解释 Partial RELRO 与 Full RELRO 的差别</li>
+<li>读懂 <code>/proc/sys/kernel/randomize_va_space</code> 的三个取值</li>
+<li>写出完整的加固 gcc 命令行，并解释每一项</li>
+</ul>
+</blockquote>
+<h2 id="61">6.1 三条防线</h2>
+<p>现代编译器和操作系统提供的防护分属三条线：</p>
+<table>
+<thead>
+<tr>
+<th>类别</th>
+<th>机制</th>
+<th>生效时机</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>编译期插入检查</td>
+<td>栈保护、FORTIFY_SOURCE、CET 插桩</td>
+<td>编译时写进机器码</td>
+</tr>
+<tr>
+<td>链接期设置段属性</td>
+<td>PIE、NX（栈不可执行）、RELRO</td>
+<td>链接时写进 ELF 头与 Program Header</td>
+</tr>
+<tr>
+<td>系统级运行时随机化</td>
+<td>ASLR</td>
+<td>内核在加载进程时决定基址</td>
+</tr>
+</tbody>
+</table>
+<p>每个机制都可以用同一套问题去问：<strong>它做什么？默认开还是默认关？怎么开、怎么关、怎么检查？攻击者因此失去了什么？</strong></p>
+<p><img alt="二进制安全特性总览" src="../images/07-security-features.svg" /></p>
+<p><strong>图 6-1 常见防护机制与它们各自阻断的漏洞类型</strong></p>
+<h2 id="62-fstack-protector">6.2 栈保护：-fstack-protector 三兄弟</h2>
+<p><strong>做什么。</strong> 编译器在函数栈帧里、局部数组之后插入一个随机值 canary（栈保护值）。这个值从 <code>fs:0x28</code> 取出，在函数序言存到栈上，在返回前重新读出比对，不一致就调用 <code>__stack_chk_fail</code> 直接终止进程。</p>
+<div class="codehilite"><pre><span></span><code><span class="nf">mov</span><span class="w">    </span><span class="no">rax</span><span class="p">,</span><span class="w"> </span><span class="no">fs</span><span class="p">:[</span><span class="mi">0x28</span><span class="p">]</span><span class="w">        </span><span class="c1">; 取出 canary</span>
+<span class="nf">mov</span><span class="w">    </span><span class="no">QWORD</span><span class="w"> </span><span class="no">PTR</span><span class="w"> </span><span class="p">[</span><span class="no">rbp-0x8</span><span class="p">],</span><span class="w"> </span><span class="no">rax</span>
+<span class="na">...</span><span class="w">                            </span><span class="c1">; 函数体，这里可能发生栈溢出</span>
+<span class="nf">mov</span><span class="w">    </span><span class="no">rax</span><span class="p">,</span><span class="w"> </span><span class="no">QWORD</span><span class="w"> </span><span class="no">PTR</span><span class="w"> </span><span class="p">[</span><span class="no">rbp-0x8</span><span class="p">]</span>
+<span class="nf">sub</span><span class="w">    </span><span class="no">rax</span><span class="p">,</span><span class="w"> </span><span class="no">fs</span><span class="p">:[</span><span class="mi">0x28</span><span class="p">]</span><span class="w">        </span><span class="c1">; 与原值比较</span>
+<span class="nf">je</span><span class="w">     </span><span class="no">ok</span>
+<span class="nf">call</span><span class="w">   </span><span class="no">__stack_chk_fail@plt</span><span class="w">  </span><span class="c1">; 不一致就终止</span>
+<span class="nl">ok:</span>
+<span class="nf">leave</span>
+<span class="nf">ret</span>
+</code></pre></div>
+
+<p><strong>三个级别。</strong></p>
+<table>
+<thead>
+<tr>
+<th>选项</th>
+<th>插入条件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>-fstack-protector</code></td>
+<td>仅当函数有局部数组或易受攻击的局部变量时</td>
+</tr>
+<tr>
+<td><code>-fstack-protector-strong</code></td>
+<td>条件更宽，含局部数组的函数都会插；Debian/Ubuntu 的 gcc 默认</td>
+</tr>
+<tr>
+<td><code>-fstack-protector-all</code></td>
+<td>所有函数都插</td>
+</tr>
+</tbody>
+</table>
+<p><strong>怎么开、怎么关。</strong> 开用 <code>-fstack-protector-strong</code>（或 <code>-fstack-protector-all</code>），关用 <code>-fno-stack-protector</code>。</p>
+<p><strong>怎么检查。</strong> <code>checksec</code> 会显示 <code>Canary found</code>；在 objdump 里搜 <code>fs:[0x28]</code> 也能确认：</p>
+<div class="codehilite"><pre><span></span><code>checksec<span class="w"> </span>--file<span class="o">=</span>./vuln
+objdump<span class="w"> </span>-d<span class="w"> </span>-M<span class="w"> </span>intel<span class="w"> </span>./vuln<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-n<span class="w"> </span><span class="s2">"fs:0x28"</span>
+</code></pre></div>
+
+<p><strong>攻击者失去什么。</strong> 不能再"顺手"把返回地址改成想要的值——只要溢出越过了 canary，程序会在返回前崩溃并终止。但它挡不住 ROP：ROP 不改写 canary，只是把已有的合法返回地址串起来。另外，如果攻击者能先泄露 canary 的值，覆盖仍然可行；而且溢出长度必须精确，多写或少写都可能让 canary 校验失败。</p>
+<h2 id="63-pie-fpie-no-pie">6.3 PIE：-fPIE 与 -no-pie</h2>
+<p><strong>做什么。</strong> PIE（Position-Independent Executable，位置无关可执行文件）把可执行文件生成为 ET_DYN 类型，代码里不再出现绝对地址，而是用"加载基址 + 固定偏移"的方式访问全局变量。这样基址由内核在每次加载时随机决定。</p>
+<p><strong>怎么开、怎么关。</strong> 开：<code>gcc -fPIE -pie</code>（现代 Linux 发行版的 gcc 默认开启）。关：<code>gcc -no-pie</code>。</p>
+<p><strong>怎么检查。</strong> <code>checksec</code> 显示 <code>PIE enabled</code>；也可以用 <code>readelf -h</code> 看类型——PIE 可执行文件是 <code>DYN (Position-Independent Executable file)</code>。</p>
+<div class="codehilite"><pre><span></span><code>readelf<span class="w"> </span>-h<span class="w"> </span>./vuln<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-E<span class="w"> </span><span class="s2">"Type|Entry"</span>
+readelf<span class="w"> </span>-lW<span class="w"> </span>./vuln<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-A1<span class="w"> </span>INTERP
+</code></pre></div>
+
+<p><strong>攻击者失去什么。</strong> 不能在写 exploit 时硬编码栈地址或代码地址。但只要泄露了任意一个运行时地址，基址就能被算出来，所以 PIE 必须和 ASLR 一起看。</p>
+<h2 id="64-fno-plt">6.4 -fno-plt</h2>
+<p><strong>做什么。</strong> 默认情况下，调用外部库函数会经过 PLT 桩（配合 GOT 做延迟绑定）。加上 <code>-fno-plt</code> 后，编译器直接生成"通过 GOT 间接跳转"的调用：</p>
+<div class="codehilite"><pre><span></span><code><span class="nf">call</span><span class="w">   </span><span class="no">QWORD</span><span class="w"> </span><span class="no">PTR</span><span class="w"> </span><span class="p">[</span><span class="no">rip</span><span class="err">+</span><span class="mi">0x2f3c</span><span class="p">]</span><span class="w">    </span><span class="c1">; 直接跳 GOT 表项，没有 PLT 中转</span>
+</code></pre></div>
+
+<p>链接器在生成可执行文件时就把 GOT 表项填成真实地址。</p>
+<p><strong>怎么开、怎么关。</strong> 开：<code>gcc -fno-plt</code>。关：去掉该选项即恢复默认（生成 PLT）。</p>
+<p><strong>怎么检查。</strong> <code>readelf -S</code> 里 <code>.plt</code> 节消失或只剩 <code>.plt.got</code>；<code>objdump -d</code> 里看到 <code>call *0x...(%rip)</code> 这种间接调用形式。</p>
+<p><strong>攻击者失去什么。</strong> PLT 桩里包含一些可用的 gadget（比如 <code>pop rdi; ret</code> 之类的小片段序列），关闭 PLT 后这类"跳板"消失，某些依赖 PLT 的 ROP 链需要换思路。对利用作者来说，这更多是"少了几块砖"，不是根本性阻断。</p>
+<h2 id="65-relro-z-relro-z-now">6.5 RELRO：-z relro 与 -z now</h2>
+<p><strong>做什么。</strong> RELRO（RELocation Read-Only）让一部分 GOT 区域在<strong>动态重定位完成后</strong>被 <code>mprotect</code> 改成只读。分两级：</p>
+<ul>
+<li><strong>Partial RELRO</strong>（默认）：只保护 <code>.got</code> 段（包括 <code>.got.plt</code> 的前半部分），但 <code>.got.plt</code> 里每个外部函数对应的表项仍然可写，延迟绑定才能正常工作。</li>
+<li><strong>Full RELRO</strong>：加上 <code>-z now</code> 后，所有符号在程序启动时就全部解析完毕，整块 <code>.got.plt</code> 都变成只读。</li>
+</ul>
+<p><strong>怎么开、怎么关。</strong> 开：<code>gcc -Wl,-z,relro -Wl,-z,now</code>。关：<code>gcc -Wl,-z,norelro</code>（只关 relro）或 <code>gcc -Wl,-z,lazy</code>（恢复延迟绑定）。</p>
+<p><strong>怎么检查。</strong> 三种方式互相印证：</p>
+<div class="codehilite"><pre><span></span><code><span class="c1"># 1. checksec 直接给出结论</span>
+checksec<span class="w"> </span>--file<span class="o">=</span>./vuln
+<span class="c1"># 2. 看 GNU_RELRO 区间覆盖了哪些地址</span>
+readelf<span class="w"> </span>-lW<span class="w"> </span>./vuln<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-A1<span class="w"> </span>GNU_RELRO
+<span class="c1"># 3. 看动态节里有没有 FLAGS NOW</span>
+readelf<span class="w"> </span>-d<span class="w"> </span>./vuln<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-E<span class="w"> </span><span class="s2">"FLAGS|NOW"</span>
+</code></pre></div>
+
+<p><strong>攻击者失去什么。</strong> Full RELRO 之后，GOT 表项不可写，"把 <code>printf</code> 的 GOT 项改成 <code>system</code>" 这条经典攻击链彻底失效，必须转向其他写入目标。</p>
+<h2 id="66-nx">6.6 NX：栈能不能执行</h2>
+<p><strong>做什么。</strong> NX（No-Execute / DEP，Data Execution Prevention）让数据页不可执行。栈和堆默认都是数据页，写进去的机器码不能直接执行。</p>
+<p><strong>怎么开、怎么关。</strong> 开（不可执行）：<code>gcc -Wl,-z,noexecstack</code>。关（可执行）：<code>gcc -Wl,-z,execstack</code>。现代链接器默认就是 <code>noexecstack</code>。</p>
+<p><strong>怎么检查。</strong> 看 GNU_STACK 段的权限位：</p>
+<div class="codehilite"><pre><span></span><code>readelf<span class="w"> </span>-lW<span class="w"> </span>./vuln<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-A1<span class="w"> </span>GNU_STACK
+</code></pre></div>
+
+<p>Flags 出现在 <code>RW</code> 表示不可执行；出现 <code>RWE</code> 表示栈可执行。</p>
+<p><strong>攻击者失去什么。</strong> 不能把 shellcode 写进栈再跳过去执行。可行的替代路线是 ROP（复用程序已有的指令片段）、ROP + libc 泄露地址后调用 system，或者注入解释器。</p>
+<h2 id="67-aslr">6.7 ASLR：系统级的地址随机化</h2>
+<p><strong>做什么。</strong> ASLR（Address Space Layout Randomization）在<strong>每次进程启动时</strong>随机化内存布局，是内核提供的全局机制，和具体二进制无关。</p>
+<p><strong>取值含义。</strong> <code>/proc/sys/kernel/randomize_va_space</code> 的三个取值：</p>
+<table>
+<thead>
+<tr>
+<th>取值</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>关闭随机化，所有地址固定</td>
+</tr>
+<tr>
+<td>1</td>
+<td>部分随机：mmap 区域基址与栈基址随机，brk 堆位置固定</td>
+</tr>
+<tr>
+<td>2</td>
+<td>完全随机：额外随机化 brk 堆的位置</td>
+</tr>
+</tbody>
+</table>
+<p>具体覆盖范围随内核版本略有差异，以你的目标系统实测为准。</p>
+<p><strong>怎么开、怎么关。</strong> 用 <code>sysctl</code> 修改：</p>
+<div class="codehilite"><pre><span></span><code><span class="c1"># 查看当前设置</span>
+cat<span class="w"> </span>/proc/sys/kernel/randomize_va_space
+<span class="c1"># 关闭随机化</span>
+sudo<span class="w"> </span>sysctl<span class="w"> </span>-w<span class="w"> </span>kernel.randomize_va_space<span class="o">=</span><span class="m">0</span>
+<span class="c1"># 恢复完全随机</span>
+sudo<span class="w"> </span>sysctl<span class="w"> </span>-w<span class="w"> </span>kernel.randomize_va_space<span class="o">=</span><span class="m">2</span>
+</code></pre></div>
+
+<blockquote class="callout-note">
+<p><strong>注意</strong></p>
+<ul>
+<li>改这个文件<strong>只影响之后启动的进程</strong>，已经在运行的进程地址不变。</li>
+<li>某些发行版（如 RHEL 系）默认开启并禁止非特权用户降权修改。</li>
+<li>调试练习时关掉 ASLR 很方便，但必须清楚这是降低了目标程序的安全性，不能带到真实环境。</li>
+</ul>
+</blockquote>
+<p><strong>怎么检查。</strong> 反复运行同一个程序，看地址是否变化：</p>
+<div class="codehilite"><pre><span></span><code>$<span class="w"> </span><span class="k">for</span><span class="w"> </span>i<span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="m">2</span><span class="w"> </span><span class="m">3</span><span class="p">;</span><span class="w"> </span><span class="k">do</span><span class="w"> </span>./show_addr<span class="p">;</span><span class="w"> </span><span class="k">done</span>
+0x555555559260
+0x555555559260
+0x555555559260
+</code></pre></div>
+
+<p>三次相同说明 ASLR 未生效（本机 0 或 1 且程序非 PIE 时的典型表现）。</p>
+<p><strong>攻击者失去什么。</strong> 不能硬编码任何运行时地址。但一个 <code>%p</code>、一个越界读或者一个未初始化指针就足以泄露地址，ASLR 本身不是"防泄露"机制。</p>
+<h2 id="68-fortify_source">6.8 FORTIFY_SOURCE</h2>
+<p><strong>做什么。</strong> 编译器把 glibc 中容易被误用的函数替换成带运行时边界检查的版本。检查依赖于 <code>__builtin_object_size</code>，而后者需要优化才能算出目标对象的大小，所以必须配合 <code>-O</code> 使用。</p>
+<p><strong>怎么开、怎么关。</strong> 开：<code>gcc -O2 -D_FORTIFY_SOURCE=2</code>。level 3 是 glibc 2.33 引入的更高强度级别，部分发行版的新版 gcc 已默认启用。关：<code>gcc -U_FORTIFY_SOURCE</code>。</p>
+<p><strong>怎么检查。</strong> <code>checksec</code> 的 FORTIFIED 列会显示 <code>no</code> 或 <code>yes</code>；也可以在二进制里找特征字符串：</p>
+<div class="codehilite"><pre><span></span><code>checksec<span class="w"> </span>--file<span class="o">=</span>./vuln
+strings<span class="w"> </span>./vuln<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-i<span class="w"> </span><span class="s2">"buffer overflow detected"</span>
+</code></pre></div>
+
+<p><strong>攻击者失去什么。</strong> 溢出不再是"静默地改写邻接内存"，而是直接 abort 退出，一部分利用链因此失效。但它只在目标缓冲区大小能被静态确定时有效；长度来自运行时的 <code>read</code>/<code>recv</code> 时，检查基本无效。</p>
+<h2 id="69-cet">6.9 CET 与影子栈</h2>
+<p><strong>做什么。</strong> CET（Control-flow Enforcement Technology，控制流完整性）是 Intel 提出的硬件机制，包含两部分：</p>
+<ul>
+<li><strong>IBT（Indirect Branch Tracking）</strong>：所有间接跳转（call/jmp 寄存器或内存）的目标必须以 <code>endbr64</code> 指令开头，否则触发 #CP 异常。</li>
+<li><strong>影子栈（Shadow Stack）</strong>：硬件维护一份独立的、不可被普通写指令修改的返回地址栈。函数 <code>ret</code> 时，硬件同时比较影子栈顶和普通栈顶，不一致就终止。</li>
+</ul>
+<p><strong>怎么开、怎么关。</strong> 开：<code>gcc -fcf-protection=full</code>（需要 gcc 8 或更高、CPU 支持、内核支持三者齐备）。关：<code>gcc -fcf-protection=none</code>。</p>
+<p><strong>怎么检查。</strong> 查看 ELF 的 GNU property note：</p>
+<div class="codehilite"><pre><span></span><code>readelf<span class="w"> </span>-n<span class="w"> </span>./vuln<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-i<span class="w"> </span>-A2<span class="w"> </span>gnu.property
+objdump<span class="w"> </span>-d<span class="w"> </span>-M<span class="w"> </span>intel<span class="w"> </span>./vuln<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-c<span class="w"> </span>endbr64
+</code></pre></div>
+
+<p>反汇编里大量 <code>endbr64</code> 说明启用了 IBT；出现 <code>rdsspq</code>、<code>rstorssp</code>、<code>incssp</code> 等指令说明启用了影子栈。</p>
+<p><strong>攻击者失去什么。</strong> 直接改写栈上的返回地址不再可行，ROP 链会在 <code>ret</code> 时被影子栈比对发现。这是目前对栈溢出利用最有效的硬件级缓解，但部署条件苛刻，普及度不如前几项。</p>
+<h2 id="610">6.10 一条命令看清全部</h2>
+<p>加固版编译命令：</p>
+<div class="codehilite"><pre><span></span><code>gcc<span class="w"> </span>-O2<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>-fstack-protector-strong<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>-fPIE<span class="w"> </span>-pie<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>-fcf-protection<span class="o">=</span>full<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>-D_FORTIFY_SOURCE<span class="o">=</span><span class="m">2</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>-Wl,-z,relro<span class="w"> </span>-Wl,-z,now<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>-Wl,-z,noexecstack<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>-o<span class="w"> </span>vuln_hardened<span class="w"> </span>vuln.c
+</code></pre></div>
+
+<p>刻意关闭保护、方便练习复现的命令：</p>
+<div class="codehilite"><pre><span></span><code>gcc<span class="w"> </span>-O0<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>-fno-stack-protector<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>-no-pie<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>-Wl,-z,norelro<span class="w"> </span>-Wl,-z,lazy<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>-Wl,-z,execstack<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>-o<span class="w"> </span>vuln_easy<span class="w"> </span>vuln.c
+</code></pre></div>
+
+<p>对应的 <code>checksec</code> 输出（新版 checksec 的表格形式）：</p>
+<div class="codehilite"><pre><span></span><code>$ checksec --file=./vuln_hardened
+RELRO   STACK CANARY  NX  PIE  RPATH   RUNPATH  FORTIFIED
+Full    Canary found   NX  PIE  no     no       yes
+</code></pre></div>
+
+<p>旧版 checksec 的分行形式是同一组结论：</p>
+<div class="codehilite"><pre><span></span><code>$ checksec --file=./vuln_hardened
+./vuln_hardened: Arch: amd64-64-little
+RELRO:      Full RELRO
+Stack:      Canary found
+NX:         NX enabled
+PIE:        PIE enabled
+</code></pre></div>
+
+<blockquote class="callout-tip">
+<p><strong>要点</strong></p>
+<ul>
+<li>保护机制之间不互斥，一份二进制可以同时拥有全部防护。</li>
+<li>真实的练习题通常只关闭其中一两项，剩下的保留，用来考验你对每一项的理解。</li>
+<li>学习顺序建议：先用全保护的程序理解每项机制在防什么，再用 <code>-fno-stack-protector -no-pie</code> 复现经典栈溢出。</li>
+</ul>
+</blockquote>
+<h2 id="_1">本章小结</h2>
+<ul>
+<li>栈保护在返回地址前放 canary，检测到被改写就终止进程；但它不阻止 ROP，也挡不住已泄露 canary 的攻击。</li>
+<li>PIE 让可执行文件自身基址随机，ASLR 让整个进程地址空间随机，两者都只挡"硬编码地址"。</li>
+<li><code>-fno-plt</code> 去掉 PLT 桩，减少可用的跳板 gadget；<code>-z now</code> 配合 <code>-z relro</code> 得到 Full RELRO，让 GOT 彻底不可写。</li>
+<li>NX 通过 GNU_STACK 段的权限位控制栈是否可执行，标志是 Flags 里有没有 E。</li>
+<li>FORTIFY_SOURCE 需要配合优化才生效，只在缓冲区大小可静态确定时起作用。</li>
+<li>CET 的影子栈在硬件层面比对返回地址，是当前对栈溢出利用最有效的缓解，但需要软硬件齐备。</li>
+<li>每项机制都该用"做什么、开、关、查、失去什么"五问来验证是否真的理解了。</li>
+</ul>
+<h2 id="_2">动手实践</h2>
+<ol>
+<li>编译两个版本并对比保护状态：</li>
+</ol>
+<p><code>bash
+   cat &gt; sec.c &lt;&lt;'EOF'
+   #include &lt;stdio.h&gt;
+   #include &lt;string.h&gt;
+   int main(void) {
+       char buf[16];
+       strcpy(buf, "hello");
+       printf("%s\n", buf);
+       return 0;
+   }
+   EOF
+   gcc -O2 sec.c -o sec_default
+   gcc -O2 -fno-stack-protector -no-pie -Wl,-z,norelro,-z,lazy -o sec_weak sec.c
+   checksec --file=./sec_default
+   checksec --file=./sec_weak</code></p>
+<ol start="2">
+<li>用 readelf 逐项确认：</li>
+</ol>
+<p><code>bash
+   readelf -lW sec_default | grep -A1 -E "GNU_STACK|GNU_RELRO"
+   readelf -d sec_default | grep -E "FLAGS|NOW"
+   readelf -h sec_default | grep Type</code></p>
+<ol start="3">
+<li>观察 canary 的存在与消失：</li>
+</ol>
+<p><code>bash
+   objdump -d -M intel sec_default | grep -c "fs:0x28"
+   objdump -d -M intel sec_weak   | grep -c "fs:0x28"</code></p>
+<ol start="4">
+<li>验证 ASLR 是否生效：</li>
+</ol>
+<p><code>bash
+   cat &gt; show_addr.c &lt;&lt;'EOF'
+   #include &lt;stdio.h&gt;
+   int main(void) { int x; printf("%p\n", (void *)&amp;x); return 0; }
+   EOF
+   gcc -O0 show_addr.c -o show_addr
+   for i in 1 2 3; do ./show_addr; done
+   cat /proc/sys/kernel/randomize_va_space</code></p>
+<ol start="5">
+<li>检查 CET 属性（若硬件与内核支持）：</li>
+</ol>
+<p><code>bash
+   gcc -O2 -fcf-protection=full sec.c -o sec_cet
+   readelf -n sec_cet | grep -i -A3 gnu.property
+   objdump -d -M intel sec_cet | grep -c endbr64</code></p>
+<div class="pager"><a class="prev" href="ch05-栈与栈帧.html"><small>上一章</small><b>第 5 章 栈与栈帧</b></a><a class="next" href="ch07-第一次动手分析.html"><small>下一章</small><b>第 7 章 第一次动手分析</b></a></div>
+</main>
+<nav class="toc-right">
+<div class="t-h">本页目录</div>
+<a class="lv2" href="#61">6.1 三条防线</a>
+<a class="lv2" href="#62-fstack-protector">6.2 栈保护：-fstack-protector 三兄弟</a>
+<a class="lv2" href="#63-pie-fpie-no-pie">6.3 PIE：-fPIE 与 -no-pie</a>
+<a class="lv2" href="#64-fno-plt">6.4 -fno-plt</a>
+<a class="lv2" href="#65-relro-z-relro-z-now">6.5 RELRO：-z relro 与 -z now</a>
+<a class="lv2" href="#66-nx">6.6 NX：栈能不能执行</a>
+<a class="lv2" href="#67-aslr">6.7 ASLR：系统级的地址随机化</a>
+<a class="lv2" href="#68-fortify_source">6.8 FORTIFY_SOURCE</a>
+<a class="lv2" href="#69-cet">6.9 CET 与影子栈</a>
+<a class="lv2" href="#610">6.10 一条命令看清全部</a>
+<a class="lv2" href="#_1">本章小结</a>
+<a class="lv2" href="#_2">动手实践</a>
+</nav>
+</div>
+</div>
+
+<div id="searchPanel"></div>
+<script>window.__SEARCH_INDEX__ = "../search-index.json";</script>
+<script src="../assets/app.js"></script>
+</body>
+</html>
